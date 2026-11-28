@@ -221,7 +221,7 @@ let string_of_hand hand =
 
 (** takes a [Model.table] input (exposed as [Card.card option list]) and returns
     its string representation *)
-let string_of_table (table : table) viewer_id =
+(* let string_of_table (table : table) viewer_id =
   (Array.to_list table)
   |> List.mapi (fun id card ->
       let player_label =
@@ -234,5 +234,5 @@ let string_of_table (table : table) viewer_id =
       in
       Printf.sprintf "%s [%s]" player_label played)
   |> String.concat "  "
-
+ *)
 
