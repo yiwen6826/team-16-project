@@ -14,8 +14,16 @@ let main () =
   print_endline
     "Welcome to Whist! The year is 1820 and you and your partner must play \
      your cards right to stay afloat...";
-  let seed = get_seed () in
 
-  Controller.run seed
+  match Sys.argv.(1) with 
+  | "client" -> Whist.Run_client.run Sys.argv.(2) Sys.argv.(3)
+  | "server" -> Whist.Run_server.run (int_of_string Sys.argv.(2))
+  | _ -> print_endline "sorry, please choose client or server"
+
+
+
+  (* let seed = get_seed () in *)
+
+  (* Controller.run seed *)
 
 let () = main ()
