@@ -25,3 +25,15 @@ type est_ip_son = {
 	my_ip : string
 }
 [@@deriving yojson]
+
+type play_card_son = {
+	me : int;
+	card : string;
+}
+[@@deriving yojson]
+
+type play_resp_son = {
+	code : int;
+	message : string;
+}
+[@@deriving yojson]

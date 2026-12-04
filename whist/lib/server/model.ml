@@ -236,3 +236,5 @@ let string_of_hand hand =
   |> String.concat "  "
  *)
 
+ let string_list_of_table table = 
+  Array.to_list (Array.map (fun x -> match x with | None -> "XX" | Some c -> Card.string_of_card c) table)
