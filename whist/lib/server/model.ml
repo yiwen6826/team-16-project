@@ -203,14 +203,12 @@ let get_player_by_id state id =
 let get_round_winner state =
   let rs = state.round_state in
   if rs.current_player <> rs.first_player then
-    raise Exceptions.MalformedInternalArg
+    (* raise Exceptions.MalformedInternalArg *)
+    -1
   else
-    let current_suit =
       match rs.current_suit with
-      | None -> raise Exceptions.MalformedInternalArg
-      | Some s -> s
-    in
-    Card.max_card rs.table rs.trump_suit current_suit
+      | None -> (*raise Exceptions.MalformedInternalArg*) -1
+      | Some s -> Card.max_card rs.table rs.trump_suit s
 
 let get_team_scores state = state.scores
 

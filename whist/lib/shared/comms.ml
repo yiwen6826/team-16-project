@@ -1,4 +1,5 @@
 type state_son = {
+	game_started : bool;
 	trump : string;
 	player_hand : string list;
 	table : string list;
@@ -7,6 +8,7 @@ type state_son = {
 	team_0_score : int;
 	team_1_score : int;
 	round_winner : int;
+	round_over : bool;
 	game_over : bool;
 }
 [@@deriving yojson]

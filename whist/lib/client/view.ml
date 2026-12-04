@@ -4,7 +4,8 @@ let clear_screen () =
 
 let print_end_round (state : Comms.state_son) =
   let player_id = state.round_winner in
-  Printf.printf "Round over. +1 trick for Team%d\n" (2 - (player_id mod 2));
+  Printf.printf "Round over. +1 trick for Team %d\n" (2 - (player_id mod 2));
+  Printf.printf "Winning player: %d\n" player_id;
   (* converts 1,3 -> 1, 2,4 -> 2 *)
   flush stdout
 
