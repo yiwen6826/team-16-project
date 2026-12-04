@@ -1316,7 +1316,7 @@ button.playing-card:disabled {
   font-weight: 700;
 }
 
-/* Setup / Salon Entry Screen */
+/* Lobby / Salon Entry Screen */
 .lobby-shell {
   width: min(760px, 95vw);
   margin: auto;
@@ -1367,7 +1367,7 @@ button.playing-card:disabled {
   box-shadow: 0 8px 20px rgba(40, 30, 18, 0.08);
 }
 
-.setup-fields-grid {
+.lobby-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
@@ -1423,7 +1423,7 @@ button.playing-card:disabled {
   color: #f6edda;
 }
 
-.setup-roster-preview {
+.lobby-roster-preview {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -1519,11 +1519,11 @@ button.playing-card:disabled {
   }
 
   .rule-grid,
-  .setup-fields-grid {
+  .lobby-fields-grid {
     grid-template-columns: 1fr;
   }
 
-  .setup-roster-preview {
+  .lobby-roster-preview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
