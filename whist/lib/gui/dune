@@ -1,0 +1,5 @@
+(library
+(name gui)
+(libraries whist js_of_ocaml js_of_ocaml-lwt lwt)
+(preprocess
+  (pps js_of_ocaml-ppx)))

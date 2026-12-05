@@ -1,4 +1,6 @@
 (executable
- (public_name whist)
  (name main)
- (libraries whist))
+ (modes js)
+ (libraries whist js_of_ocaml js_of_ocaml-lwt lwt gui)
+ (preprocess 
+  (pps js_of_ocaml-ppx)))

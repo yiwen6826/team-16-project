@@ -47,12 +47,14 @@ let run seed =
         if Model.get_user_id current_player = 0 then begin
           choose_valid_card !state current_player
         end
-        else
+        else begin
+          Unix.sleep 1;
           let miu =
             Bot.next_move (Model.get_player_view !state current_player)
           in
           if Model.valid_move !state current_player miu then miu
           else raise Exceptions.MalformedInternalArg
+        end
       in
       state := Model.make_move !state current_player card
     done;

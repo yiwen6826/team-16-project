@@ -47,7 +47,6 @@ let lowest cards =
     [info.pi_current_cards] is non-empty. Raises: [Failure] if
     [info.pi_current_cards] is empty. *)
 let next_move { Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
-  Unix.sleep 1;
   match pi_current_suit with
   | None ->
       let non_trump_cards =
@@ -146,7 +145,6 @@ let smart_move
       pi_my_uid = my_uid;
       _;
     } =
-  Unix.sleep 1;
   match current_suit with
   | None -> (
       let non_trump_cards =
