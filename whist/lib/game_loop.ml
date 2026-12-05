@@ -1,6 +1,5 @@
 open Js_of_ocaml_lwt
 open Lwt.Syntax
-open Whist
 open App_state
 
 let rec advance_after_play ~gen =
