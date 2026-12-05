@@ -37,7 +37,6 @@ type game = {
   moves_in_round : int;
   rounds_done : int;
   round_ends_at : float option;
-      (* Some t: end_round done, new_round due at time t *)
   over : bool;
 }
 
