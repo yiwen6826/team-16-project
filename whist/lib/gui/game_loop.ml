@@ -1,6 +1,7 @@
 open Js_of_ocaml_lwt
 open Lwt.Syntax
 open App_state
+open Whist
 
 let rec advance_after_play ~gen =
   if state.gen <> gen then Lwt.return_unit

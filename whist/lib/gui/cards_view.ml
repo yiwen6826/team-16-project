@@ -1,3 +1,4 @@
+open Whist
 open Dom_helpers
 open App_state
 open Game_loop

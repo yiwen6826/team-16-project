@@ -1,4 +1,5 @@
 open Js_of_ocaml
+open Whist
 
 type bot_mode =
   | Smart_bot

@@ -3,6 +3,7 @@ open Dom_helpers
 open App_state
 open Game_loop
 open Cards_view
+open Whist
 
 let render_topbar () =
   let center =

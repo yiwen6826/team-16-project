@@ -2,6 +2,7 @@ open Js_of_ocaml
 open Js_of_ocaml_lwt
 open Lwt.Syntax
 open Whist
+open Gui
 open Dom_helpers
 open App_state
 open Topbar_view
@@ -18,8 +19,8 @@ let render_app () =
       done;
       let body =
         match (state.phase, state.model) with
-        | Lobby, _ | _, None -> render_lobby_view ()
-        | _, Some st -> render_table_view st
+        | Lobby, _ | _, None -> render_lobby ()
+        | _, Some st -> render_table st
       in
       let trump_for_modal =
         match state.model with

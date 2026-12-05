@@ -3,8 +3,9 @@ open Dom_helpers
 open App_state
 open Game_loop
 open Cards_view
+open Whist
 
-let render_table_view st =
+let render_table st =
   hand_button_slots := [];
   let p0 = Model.get_player_by_id st 0 in
   let info = Model.get_player_view st p0 in

@@ -3,7 +3,7 @@ open Dom_helpers
 open App_state
 open Game_loop
 
-let render_lobby_view () =
+let render_lobby () =
   let name_input = Dom_html.createInput ~_type:(Js.string "text") doc in
   name_input##.id := Js.string "player-name-input";
   name_input##.className := Js.string "lobby-input";
