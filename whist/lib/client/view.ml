@@ -51,3 +51,6 @@ let print_final (state : Comms.state_son) player_id (*state player*) =
   Printf.printf "Game over. %s\nFinal score: your team %d, opponents %d\n"
     result your_score their_score;
   flush stdout
+
+
+let print_error error = print_endline error

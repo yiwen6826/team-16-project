@@ -53,23 +53,23 @@ let next_move { Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
       let non_trump_cards =
         List.filter
           (fun (card : Card.card) -> card.suit <> pi_trump)
-          pi_current_cards
+          (Model.list_of_hand pi_current_cards)
       in
       if non_trump_cards <> [] then highest non_trump_cards
-      else highest pi_current_cards
+      else highest (Model.list_of_hand pi_current_cards)
   | Some s ->
       let current_suit_cards =
-        List.filter (fun (card : Card.card) -> card.suit = s) pi_current_cards
+        List.filter (fun (card : Card.card) -> card.suit = s) (Model.list_of_hand pi_current_cards)
       in
       if current_suit_cards <> [] then highest current_suit_cards
       else
         let trump_suit_cards =
           List.filter
             (fun (card : Card.card) -> card.suit = pi_trump)
-            pi_current_cards
+            (Model.list_of_hand pi_current_cards)
         in
         if trump_suit_cards <> [] then lowest trump_suit_cards
-        else lowest pi_current_cards
+        else lowest (Model.list_of_hand pi_current_cards)
 
 (** [longest hands] is the longest list in [hands]. If several lists share the
     greatest length, the last one is returned. Raises: [Failure] if [hands] is
@@ -110,7 +110,7 @@ let current_winner trump led (played : Card.card list) =
     Requires: [my_id] is between 0 and 3. *)
 let partner_winning my_id (table : Model.table) curr_winner =
   let partner_id = (my_id + 2) mod 4 in
-  match table.(partner_id) with
+  match (Model.array_of_table table).(partner_id) with
   | None -> false
   | Some card -> card = curr_winner
 
@@ -150,7 +150,9 @@ let smart_move
   match current_suit with
   | None -> (
       let non_trump_cards =
-        List.filter (fun (card : Card.card) -> card.suit <> trump) current_cards
+        List.filter
+          (fun (card : Card.card) -> card.suit <> trump)
+          (Model.list_of_hand current_cards)
       in
       let aces =
         List.filter (fun (card : Card.card) -> card.rank = Ace) non_trump_cards
@@ -168,19 +170,21 @@ let smart_move
               (fun suit ->
                 List.filter
                   (fun (card : Card.card) -> card.suit = suit)
-                  current_cards)
+                  (Model.list_of_hand current_cards))
               non_trump_suits
           in
           let non_empty = List.filter (fun hand -> hand <> []) suit_hands in
           match non_empty with
-          | [] -> highest current_cards
+          | [] -> highest (Model.list_of_hand current_cards)
           | _ -> highest (longest non_empty)))
   | Some v ->
-      let played = List.filter_map Fun.id (Array.to_list table) in
+      let played = List.filter_map Fun.id (Array.to_list (Model.array_of_table table)) in
       let winner = current_winner trump v played in
       let partner_wins = partner_winning my_uid table winner in
       let led_suit_cards =
-        List.filter (fun (c : Card.card) -> c.suit = v) current_cards
+        List.filter
+          (fun (c : Card.card) -> c.suit = v)
+          (Model.list_of_hand current_cards)
       in
       if led_suit_cards <> [] then
         if partner_wins then lowest led_suit_cards
@@ -196,13 +200,15 @@ let smart_move
         let beats_winner_trumps =
           List.filter
             (fun (c : Card.card) -> c.suit = trump && beats trump c winner)
-            current_cards
+            (Model.list_of_hand current_cards)
         in
         if (not partner_wins) && beats_winner_trumps <> [] then
           lowest beats_winner_trumps
         else
           let non_trump_cards =
-            List.filter (fun (c : Card.card) -> c.suit <> trump) current_cards
+            List.filter
+              (fun (c : Card.card) -> c.suit <> trump)
+              (Model.list_of_hand current_cards)
           in
           if non_trump_cards <> [] then lowest non_trump_cards
-          else lowest current_cards
+          else lowest (Model.list_of_hand current_cards)

@@ -1,70 +1,33 @@
 open Lwt.Infix
 
-let fetch_pid ip server_addr : (Comms.get_pid_son, string) result Lwt.t =
+(* Sends [req] as one JSON line and parses the one-line reply with
+   [of_yojson]. *)
+let request ~to_yojson ~of_yojson server_addr req =
   Lwt_io.with_connection server_addr (fun (ic, oc) ->
-      let req : Comms.est_ip_son = { my_ip = ip } in
-      let line = Yojson.Safe.to_string (Comms.est_ip_son_to_yojson req) in
-      Lwt_io.write_line oc line >>= fun () ->
-      Lwt_io.flush oc >>= fun () ->
-      Lwt_io.read_line_opt ic >|= function
-      | None -> Error "miao did not receive response"
-      | Some resp -> (
-          try Comms.get_pid_son_of_yojson (Yojson.Safe.from_string resp)
-          with Yojson.Json_error msg -> Error ("bad json: " ^ msg)))
-
-let send_move pid card server_addr : (Comms.play_resp_son, string) result Lwt.t =
-  Lwt_io.with_connection server_addr (fun (ic, oc) ->
-    let req : Comms.play_card_son = { me = pid; card } in
-    Lwt_io.write_line oc
-      (Yojson.Safe.to_string (Comms.play_card_son_to_yojson req)) >>= fun () ->
-    Lwt_io.flush oc >>= fun () ->
-    Lwt_io.read_line_opt ic >|= function
-    | None -> Error "did not receive response"
-    | Some resp ->
-      (try Comms.play_resp_son_of_yojson (Yojson.Safe.from_string resp)
-       with Yojson.Json_error msg -> Error ("bad json: " ^ msg)))
-
-let fetch_state pid server_addr : (Comms.state_son, string) result Lwt.t =
-  Lwt_io.with_connection server_addr (fun (ic, oc) ->
-      let req : Comms.req_son = { player_id = pid } in
-      let line = Yojson.Safe.to_string (Comms.req_son_to_yojson req) in
-      Lwt_io.write_line oc line >>= fun () ->
+      Lwt_io.write_line oc (Yojson.Safe.to_string (to_yojson req)) >>= fun () ->
       Lwt_io.flush oc >>= fun () ->
       Lwt_io.read_line_opt ic >|= function
       | None -> Error "did not receive response"
       | Some resp -> (
-          try Comms.state_son_of_yojson (Yojson.Safe.from_string resp)
+          try of_yojson (Yojson.Safe.from_string resp)
           with Yojson.Json_error msg -> Error ("bad json: " ^ msg)))
 
-let get_move _ = Cli.get_card None
+let fetch_pid ip server_addr : (Comms.get_pid_son, string) result Lwt.t =
+  request ~to_yojson:Comms.est_ip_son_to_yojson
+    ~of_yojson:Comms.get_pid_son_of_yojson server_addr { Comms.my_ip = ip }
 
-let get_move () =
-  Lwt_io.printl "Your move (enter a card):" >>= fun () ->
-  Lwt_io.read_line Lwt_io.stdin
+let send_move pid card server_addr : (Comms.play_resp_son, string) result Lwt.t
+    =
+  request ~to_yojson:Comms.play_card_son_to_yojson
+    ~of_yojson:Comms.play_resp_son_of_yojson server_addr
+    { Comms.me = pid; card }
 
-(* Keeps prompting until the server accepts a move. *)
-(* let rec play_turn pid server_addr =
-  get_move () >>= fun move ->
-  send_move pid move server_addr >>= function
-  | Ok { Comms.code = 200; _ } -> Lwt.return_unit
-  | Ok { Comms.message; _ } ->
-    Lwt_io.printlf "Illegal move: %s" message >>= fun () ->
-    play_turn pid server_addr
-  | Error msg ->
-    Lwt_io.eprintlf "Could not send move: %s" msg >>= fun () ->
-    play_turn pid server_addr *)
+let fetch_state pid server_addr : (Comms.state_son, string) result Lwt.t =
+  request ~to_yojson:Comms.req_son_to_yojson
+    ~of_yojson:Comms.state_son_of_yojson server_addr { Comms.player_id = pid }
 
-let send_move pid card server_addr : (Comms.play_resp_son, string) result Lwt.t =
-  Lwt_io.with_connection server_addr (fun (ic, oc) ->
-    let req : Comms.play_card_son = { me = pid; card } in
-    Lwt_io.write_line oc
-      (Yojson.Safe.to_string (Comms.play_card_son_to_yojson req)) >>= fun () ->
-    Lwt_io.flush oc >>= fun () ->
-    Lwt_io.read_line_opt ic >|= function
-    | None -> Error "did not receive response"
-    | Some resp ->
-      (try Comms.play_resp_son_of_yojson (Yojson.Safe.from_string resp)
-       with Yojson.Json_error msg -> Error ("bad json: " ^ msg)))
+let get_move () : string Lwt.t =
+  Lwt.return (Card.string_of_card (Cli.get_card None))
 
 (* Keeps prompting until the server accepts a move. *)
 let rec play_turn pid server_addr =
@@ -72,35 +35,11 @@ let rec play_turn pid server_addr =
   send_move pid move server_addr >>= function
   | Ok { Comms.code = 200; _ } -> Lwt.return_unit
   | Ok { Comms.message; _ } ->
-    Lwt_io.printlf "Illegal move: %s" message >>= fun () ->
-    play_turn pid server_addr
+      View.print_error (Printf.sprintf "Illegal move: %s" message);
+      play_turn pid server_addr
   | Error msg ->
-    Lwt_io.eprintlf "Could not send move: %s" msg >>= fun () ->
-    play_turn pid server_addr
-
-(* let rec loop pid server_addr game_over =
-  if !game_over then Lwt.return_unit
-  else
-    Lwt_unix.sleep 1.0 >>= fun () ->
-    Lwt.catch
-      (fun () ->
-        fetch_state pid server_addr >>= function
-        | Ok state when not state.Comms.game_started ->
-          Lwt_io.printl "Waiting for other players..."
-        | Ok state ->
-          View.print_game_state state pid;
-          if state.Comms.game_over then begin
-            game_over := true;
-            Lwt.return_unit
-          end
-          else if state.Comms.current_player = pid then
-            play_turn pid server_addr
-          else Lwt.return_unit
-        | Error msg -> Lwt_io.eprintlf "Bad response: %s" msg)
-      (fun exn ->
-        Lwt_io.eprintlf "Request failed: %s" (Printexc.to_string exn))
-    >>= fun () ->
-    loop pid server_addr game_over *)
+      View.print_error (Printf.sprintf "Could not send move: %s" msg);
+      play_turn pid server_addr
 
 let rec loop pid server_addr game_over =
   if !game_over then Lwt.return_unit
@@ -110,25 +49,26 @@ let rec loop pid server_addr game_over =
       (fun () ->
         fetch_state pid server_addr >>= function
         | Ok state when not state.Comms.game_started ->
-          Lwt_io.printl "Waiting for other players..."
+            Lwt_io.printl "Waiting for other players..."
         | Ok state ->
-          if state.Comms.round_over then
-            View.print_end_round state
-          else
-            View.print_game_state state pid;
-          if state.Comms.game_over then begin
-            game_over := true;
-            Lwt.return_unit
-          end
-          else if (not state.Comms.round_over)
-               && state.Comms.current_player = pid then
-            play_turn pid server_addr
-          else Lwt.return_unit
-        | Error msg -> Lwt_io.eprintlf "Bad response: %s" msg)
+            if state.Comms.round_over then View.print_end_round state
+            else View.print_game_state state pid;
+            if state.Comms.game_over then begin
+              game_over := true;
+              Lwt.return_unit
+            end
+            else if
+              (not state.Comms.round_over) && state.Comms.current_player = pid
+            then play_turn pid server_addr
+            else Lwt.return_unit
+        | Error msg ->
+            View.print_error (Printf.sprintf "Bad response: %s" msg);
+            Lwt.return_unit)
       (fun exn ->
-        Lwt_io.eprintlf "Request failed: %s" (Printexc.to_string exn))
-    >>= fun () ->
-    loop pid server_addr game_over
+        View.print_error
+          (Printf.sprintf "Request failed: %s" (Printexc.to_string exn));
+        Lwt.return_unit)
+    >>= fun () -> loop pid server_addr game_over
 
 let run my_ip server_ip =
   let server_addr = Unix.ADDR_INET (Unix.inet_addr_of_string server_ip, 8080) in
