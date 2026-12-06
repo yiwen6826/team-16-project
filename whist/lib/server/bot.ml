@@ -47,16 +47,17 @@ let lowest cards =
     [info.pi_current_cards] is non-empty. Raises: [Failure] if
     [info.pi_current_cards] is empty. *)
 let next_move { Whist.Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
+  Unix.sleep 1;
   let open Whist in
   match pi_current_suit with
   | None ->
       let non_trump_cards =
         List.filter
-          (fun (card : Card.card) -> card.suit <> pi_trump)
-          (Model.list_of_hand pi_current_cards)
+          (fun (card : Whist.Card.card) -> card.suit <> pi_trump)
+          (Whist.Model.list_of_hand pi_current_cards)
       in
       if non_trump_cards <> [] then highest non_trump_cards
-      else highest (Model.list_of_hand pi_current_cards)
+      else highest (Whist.Model.list_of_hand pi_current_cards)
   | Some s ->
       let current_suit_cards =
         List.filter
@@ -67,11 +68,11 @@ let next_move { Whist.Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
       else
         let trump_suit_cards =
           List.filter
-            (fun (card : Card.card) -> card.suit = pi_trump)
-            (Model.list_of_hand pi_current_cards)
+            (fun (card : Whist.Card.card) -> card.suit = pi_trump)
+            (Whist.Model.list_of_hand pi_current_cards)
         in
         if trump_suit_cards <> [] then lowest trump_suit_cards
-        else lowest (Model.list_of_hand pi_current_cards)
+        else lowest (Whist.Model.list_of_hand pi_current_cards)
 
 (** [longest hands] is the longest list in [hands]. If several lists share the
     greatest length, the last one is returned. Raises: [Failure] if [hands] is
@@ -103,7 +104,7 @@ let current_winner trump led (played : Whist.Card.card list) =
   let trumps = List.filter (fun (c : Card.card) -> c.suit = trump) played in
   if trumps <> [] then highest trumps
   else
-    let led_cards = List.filter (fun (c : Card.card) -> c.suit = led) played in
+    let led_cards = List.filter (fun (c : Whist.Card.card) -> c.suit = led) played in
     highest led_cards
 
 (** [partner_winning my_id table curr_winner] is [true] if the partner of player
@@ -154,31 +155,31 @@ let smart_move
   | None -> (
       let non_trump_cards =
         List.filter
-          (fun (card : Card.card) -> card.suit <> trump)
-          (Model.list_of_hand current_cards)
+          (fun (card : Whist.Card.card) -> card.suit <> trump)
+          (Whist.Model.list_of_hand current_cards)
       in
       let aces =
-        List.filter (fun (card : Card.card) -> card.rank = Ace) non_trump_cards
+        List.filter (fun (card : Whist.Card.card) -> card.rank = Ace) non_trump_cards
       in
       match aces with
       | first :: _ -> first
       | [] -> (
           let non_trump_suits =
             List.filter
-              (fun (suit : Card.suit) -> suit <> trump)
-              ([ Hearts; Spades; Diamonds; Clubs ] : Card.suit list)
+              (fun (suit : Whist.Card.suit) -> suit <> trump)
+              ([ Hearts; Spades; Diamonds; Clubs ] : Whist.Card.suit list)
           in
           let suit_hands =
             List.map
               (fun suit ->
                 List.filter
-                  (fun (card : Card.card) -> card.suit = suit)
-                  (Model.list_of_hand current_cards))
+                  (fun (card : Whist.Card.card) -> card.suit = suit)
+                  (Whist.Model.list_of_hand current_cards))
               non_trump_suits
           in
           let non_empty = List.filter (fun hand -> hand <> []) suit_hands in
           match non_empty with
-          | [] -> highest (Model.list_of_hand current_cards)
+          | [] -> highest (Whist.Model.list_of_hand current_cards)
           | _ -> highest (longest non_empty)))
   | Some v ->
       let played =
@@ -188,15 +189,15 @@ let smart_move
       let partner_wins = partner_winning my_uid table winner in
       let led_suit_cards =
         List.filter
-          (fun (c : Card.card) -> c.suit = v)
-          (Model.list_of_hand current_cards)
+          (fun (c : Whist.Card.card) -> c.suit = v)
+          (Whist.Model.list_of_hand current_cards)
       in
       if led_suit_cards <> [] then
         if partner_wins then lowest led_suit_cards
         else
           let beats_winner =
             List.filter
-              (fun (c : Card.card) -> beats trump c winner)
+              (fun (c : Whist.Card.card) -> beats trump c winner)
               led_suit_cards
           in
           if beats_winner <> [] then lowest beats_winner
@@ -204,16 +205,16 @@ let smart_move
       else
         let beats_winner_trumps =
           List.filter
-            (fun (c : Card.card) -> c.suit = trump && beats trump c winner)
-            (Model.list_of_hand current_cards)
+            (fun (c : Whist.Card.card) -> c.suit = trump && beats trump c winner)
+            (Whist.Model.list_of_hand current_cards)
         in
         if (not partner_wins) && beats_winner_trumps <> [] then
           lowest beats_winner_trumps
         else
           let non_trump_cards =
             List.filter
-              (fun (c : Card.card) -> c.suit <> trump)
-              (Model.list_of_hand current_cards)
+              (fun (c : Whist.Card.card) -> c.suit <> trump)
+              (Whist.Model.list_of_hand current_cards)
           in
           if non_trump_cards <> [] then lowest non_trump_cards
-          else lowest (Model.list_of_hand current_cards)
+          else lowest (Whist.Model.list_of_hand current_cards)

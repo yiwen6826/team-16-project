@@ -1,5 +1,6 @@
 type state_son = {
   game_started : bool;
+  smart_bots : bool; (* lobby setting: Bot.smart_move vs Bot.next_move *)
   round_over : bool; (* 4th card played, end_round done, table not reset *)
   game_over : bool;
   trump : string;
@@ -17,7 +18,17 @@ type state_son = {
 }
 [@@deriving yojson]
 
+type leave_son = { leaving : int } [@@deriving yojson]
 type join_son = { name : string } [@@deriving yojson]
+type peek_son = { peek : bool } [@@deriving yojson]
+
+(* Sent by a seated player to pick the bot strategy while in the lobby. *)
+type bot_mode_son = {
+  me : int;
+  smart_bots : bool;
+}
+[@@deriving yojson]
+
 type req_son = { player_id : int } [@@deriving yojson]
 type get_pid_son = { your_id : int } [@@deriving yojson]
 type est_ip_son = { my_ip : string } [@@deriving yojson]

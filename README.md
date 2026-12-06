@@ -15,17 +15,17 @@ Ashley Sherman - ajs675
 
 ## Building & Running
 
-```bash
-cd whist
-opam install . --deps-only --with-test
-dune test
-dune build
-```
-
-Then serve `whist/public/` with any static HTTP server:
+To run the client, run the following commands from the whist directory:
 
 ```bash
-python3 -m http.server 3000 -d public
+dune build bin/main.bc.js
+cp _build/default/bin/main.bc.js public/
 ```
+Open `http://<target_ip>:8080` in your browser.
 
-Open `http://localhost:3000` in your browser.
+To run the server, run the following from the whist directory:
+```bash
+dune exec lib/server/main_server.exe
+```
+Replace target_ip with the ip of the machine hosting the server.
+

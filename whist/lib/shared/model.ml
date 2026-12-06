@@ -212,11 +212,6 @@ let get_round_winner state =
 
 let get_team_scores state = state.scores
 
-(** takes a [hand] input (exposed as [Card.card list]) and returns its string
-    representation *)
-let string_of_hand hand =
-  List.fold_left (fun acc card -> acc ^ Card.string_of_card card ^ " ") "" hand
-
 let string_list_of_table table =
   Array.to_list
     (Array.map

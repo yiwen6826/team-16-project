@@ -1,4 +1,4 @@
-val next_move : Model.player_information -> Card.card
+val next_move : Whist.Model.player_information -> Whist.Card.card
 (** [next_move info] is the card the bot plays given the game state [info]. The
     bot follows a fixed, simple strategy and does not consider the cards already
     on the table or which team it is on:
@@ -14,7 +14,7 @@ val next_move : Model.player_information -> Card.card
     [info.current_cards] is non-empty. Raises: [Failure] if [info.current_cards]
     is empty. *)
 
-val smart_move : Model.player_information -> Card.card
+val smart_move : Whist.Model.player_information -> Whist.Card.card
 (** [smart_move info] is the card a stronger bot plays given the game state
     [info]. Unlike [next_move], it looks at the cards already on the table and
     avoids beating its partner (the player whose id is
