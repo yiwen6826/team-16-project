@@ -23,11 +23,11 @@ let render_roster () =
     (List.init 4 (fun i ->
          let is_keeton = i mod 2 = 0 in
          match List.nth_opt state.names i with
-         | Some name ->
+         | Some name when name <> "" ->
              roster_item (i + 1) name
                (if state.joined && i = state.my_pid then "You" else "Seated")
                is_keeton
-         | None -> roster_item (i + 1) "Waiting…" "Open seat" is_keeton))
+         | _ -> roster_item (i + 1) "Waiting…" "Open seat" is_keeton))
 
 (* Shared setting: the server keeps it, every seated player sees the current
    value in their lobby snapshot, and any of them can change it. *)
@@ -40,6 +40,7 @@ let render_bot_toggle () =
   let option label selected value =
     (make_button
        ~cls:(if selected then "target-btn is-selected" else "target-btn")
+       ~disabled:state.seat_request_pending
        ~on_click:(fun () -> set_smart_bots value)
        [ text label ]
       :> Dom.node Js.t)
@@ -60,6 +61,7 @@ let render_lobby () =
         Dom.preventDefault ev;
         if not state.joined then join ();
         Js._false);
+  let seats_taken = List.length (List.filter (( <> ) "") state.names) in
   let form_children =
     if state.joined then
       [
@@ -70,7 +72,18 @@ let render_lobby () =
             text
               (Printf.sprintf "Seated as Seat %d. Waiting for %d more player(s)…"
                  (state.my_pid + 1)
-                 (4 - List.length state.names));
+                 (4 - seats_taken));
+          ];
+        el "div" ~cls:"lobby-actions"
+          [
+            (make_button ~cls:"btn-primary-gold"
+               ~disabled:state.seat_request_pending ~on_click:start_game_now
+               [ text "Start Game Now" ]
+              :> Dom.node Js.t);
+            (make_button ~cls:"btn-secondary-salon"
+               ~disabled:state.seat_request_pending ~on_click:return_to_lobby
+               [ text "Leave Game" ]
+              :> Dom.node Js.t);
           ];
       ]
     else begin
@@ -86,6 +99,7 @@ let render_lobby () =
             Js._true);
       let submit_btn = Dom_html.createButton ~_type:(Js.string "submit") doc in
       submit_btn##.className := Js.string "btn-primary-gold w-full";
+      submit_btn##.disabled := Js.bool state.seat_request_pending;
       Dom.appendChild submit_btn (text "Take Your Seat");
       [
         el "div" ~cls:"lobby-field-group"
@@ -99,7 +113,7 @@ let render_lobby () =
         el "p" ~cls:"muted-note"
           [
             text
-              (match List.length state.names with
+              (match seats_taken with
               | 0 -> "No one has joined yet."
               | n -> Printf.sprintf "%d of 4 seats taken." n);
           ];

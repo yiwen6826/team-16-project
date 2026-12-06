@@ -32,7 +32,9 @@ type app_state = {
   mutable snapshot : Comms.state_son option;
       (** latest state received from the server *)
   mutable my_pid : int;  (** seat assigned by the server *)
+  mutable join_id : int;  (** identifier used in server requests *)
   mutable joined : bool;  (** true once the server has assigned a seat *)
+  mutable seat_request_pending : bool;
   mutable disconnected : bool;  (** last poll failed *)
   mutable player_name : string;
   mutable names : string list;  (** seat names, in seat order *)

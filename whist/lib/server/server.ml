@@ -20,8 +20,11 @@ let bot_names =
 
 (* ---------- game state ---------- *)
 
+type lobby_player = { join_id : int; name : string }
+
 type game = {
   state : Model.state;
+  seats : lobby_player option array;
   names : string list; (* seat-indexed, bots included *)
   bots : int list; (* seats played by the server *)
   smart_bots : bool; (* true: Bot.smart_move, false: Bot.next_move *)
@@ -35,7 +38,8 @@ type game = {
 }
 
 type lobby = {
-  joined : string list; (* seated humans, in seat order *)
+  seats : lobby_player option array;
+  next_join_id : int; (* Reusing a seat never reuses its previous join ID. *)
   first_join_at : float option;
   smart_bots : bool; (* chosen in the lobby by any seated player *)
 }
@@ -44,9 +48,10 @@ type server =
   | Lobby of lobby
   | Playing of game
 
-let new_game ~seed ~bots ~smart_bots names =
+let new_game ~seed ~seats ~bots ~smart_bots names =
   {
     state = Model.init (Random.State.make [| seed |]);
+    seats;
     names;
     bots;
     smart_bots;
@@ -61,13 +66,30 @@ let bot_name seat =
   if seat >= 1 && seat <= Array.length bot_names then bot_names.(seat - 1)
   else Printf.sprintf "Bot %d" (seat + 1)
 
-(* Seats [humans .. num_players-1] become bots. *)
-let fill_with_bots ~seed ~smart_bots joined =
-  let humans = List.length joined in
-  let bots = List.init (num_players - humans) (fun i -> humans + i) in
-  new_game ~seed ~bots ~smart_bots (joined @ List.map bot_name bots)
+let start_game ~seed (lobby : lobby) =
+  let names =
+    Array.mapi
+      (fun seat -> function Some player -> player.name | None -> bot_name seat)
+      lobby.seats
+    |> Array.to_list
+  in
+  let bots =
+    List.init num_players Fun.id
+    |> List.filter (fun seat -> Option.is_none lobby.seats.(seat))
+  in
+  Playing
+    (new_game ~seed ~seats:lobby.seats ~bots ~smart_bots:lobby.smart_bots names)
 
-let valid_pid pid = pid >= 0 && pid < num_players
+let seat_of_join_id seats join_id =
+  Array.find_index
+    (function Some player -> player.join_id = join_id | None -> false)
+    seats
+
+let set_seat seats seat player =
+  let updated = Array.copy seats in
+  updated.(seat) <- player;
+  updated
+
 let resp code message = Comms.play_resp_son_to_yojson { Comms.code; message }
 
 let view game pid =
@@ -118,10 +140,10 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
       (if round_over then Model.get_round_winner game.state else -1);
   }
 
-let lobby_state ~smart_bots names : Comms.state_son =
+let lobby_state (lobby : lobby) : Comms.state_son =
   {
     Comms.game_started = false;
-    smart_bots;
+    smart_bots = lobby.smart_bots;
     round_over = false;
     game_over = false;
     trump = "";
@@ -130,7 +152,9 @@ let lobby_state ~smart_bots names : Comms.state_son =
     current_suit = None;
     legal_cards = [];
     hand_sizes = [ 0; 0; 0; 0 ];
-    names;
+    names =
+      Array.to_list lobby.seats
+      |> List.map (function Some player -> player.name | None -> "");
     round_number = 0;
     current_player = -1;
     team_0_score = 0;
@@ -164,16 +188,16 @@ let apply_card game player card =
     }
   else game
 
-let attempt_move game (m : Comms.play_card_son) : game * Yojson.Safe.t =
+let attempt_move game seat card_code : game * Yojson.Safe.t =
   if game.over then (game, resp 403 "Game is over")
   else if game.round_ends_at <> None then
     (game, resp 403 "The round is ending, wait for the next")
-  else if List.mem m.Comms.me game.bots then
+  else if List.mem seat game.bots then
     (game, resp 403 "That seat is played by a bot")
   else
     try
-      let player = Model.get_player_by_id game.state m.Comms.me in
-      let card = Card.card_of_string m.Comms.card in
+      let player = Model.get_player_by_id game.state seat in
+      let card = Card.card_of_string card_code in
       if Model.valid_move game.state player card then
         (apply_card game player card, resp 200 "Card played")
       else (game, resp 401 "Not a valid move")
@@ -198,14 +222,13 @@ let expire_round game =
 
 let expire_lobby ~seed srv =
   match srv with
-  | Lobby { joined; first_join_at = Some t; smart_bots }
+  | Lobby ({ first_join_at = Some t; _ } as lobby)
     when Unix.gettimeofday () -. t >= lobby_timeout ->
       print_endline
         (Printf.sprintf
-           "Lobby timed out with %d player(s); filling with %s bots."
-           (List.length joined)
-           (if smart_bots then "smart" else "classic"));
-      Playing (fill_with_bots ~seed ~smart_bots joined)
+           "Lobby timed out; filling open seats with %s bots."
+           (if lobby.smart_bots then "smart" else "classic"));
+      start_game ~seed lobby
   | _ -> srv
 
 (* Applies whichever timer is due. Cheap and synchronous; called on every
@@ -219,9 +242,10 @@ let tick ~seed srv =
 
 (* A human left mid-game: their seat is played by a classic bot from now on. Ids
    stay fixed, so nobody else's seat number changes. *)
-let leave_seat game pid =
+let leave_seat (game : game) pid =
   {
     game with
+    seats = set_seat game.seats pid None;
     bots = pid :: game.bots;
     replaced = pid :: game.replaced;
     names =
@@ -296,37 +320,40 @@ let rec ticker ~seed (server : server ref) =
 
 let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
-  match tick ~seed srv with
+  match srv with
   | Lobby lobby as srv -> (
       match Comms.join_son_of_yojson json with
-      | Ok { Comms.name } ->
-          let pid = List.length lobby.joined in
-          let joined = lobby.joined @ [ name ] in
-          let first_join_at =
-            match lobby.first_join_at with
-            | None -> Some (Unix.gettimeofday ())
-            | some -> some
-          in
-          let srv =
-            if List.length joined = num_players then
-              Playing
-                (new_game ~seed ~bots:[] ~smart_bots:lobby.smart_bots joined)
-            else Lobby { lobby with joined; first_join_at }
-          in
-          (srv, Ok (Comms.get_pid_son_to_yojson { Comms.your_id = pid }))
+      | Ok { Comms.name } -> (
+          match Array.find_index Option.is_none lobby.seats with
+          | None -> (srv, Error "lobby is full")
+          | Some seat ->
+              let name = String.trim name in
+              let name = if name = "" then "Guest Player" else name in
+              let join_id = lobby.next_join_id in
+              let seats = set_seat lobby.seats seat (Some { join_id; name }) in
+              let first_join_at =
+                match lobby.first_join_at with
+                | None -> Some (Unix.gettimeofday ())
+                | some -> some
+              in
+              let lobby =
+                { lobby with seats; first_join_at; next_join_id = join_id + 1 }
+              in
+              let srv =
+                if Array.for_all Option.is_some seats then start_game ~seed lobby
+                else Lobby lobby
+              in
+              (srv, Ok (Comms.get_pid_son_to_yojson { your_id = join_id; seat })))
       | Error _ -> (
           match Comms.req_son_of_yojson json with
           | Ok { Comms.player_id }
-            when player_id >= 0 && player_id < List.length lobby.joined ->
-              ( srv,
-                Ok
-                  (Comms.state_son_to_yojson
-                     (lobby_state ~smart_bots:lobby.smart_bots lobby.joined)) )
+            when Option.is_some (seat_of_join_id lobby.seats player_id) ->
+              (srv, Ok (Comms.state_son_to_yojson (lobby_state lobby)))
           | Ok _ -> (srv, Error "unassigned player id")
           | Error _ -> (
               match Comms.bot_mode_son_of_yojson json with
               | Ok { Comms.me; smart_bots } ->
-                  if me >= 0 && me < List.length lobby.joined then
+                  if Option.is_some (seat_of_join_id lobby.seats me) then
                     ( Lobby { lobby with smart_bots },
                       Ok (resp 200 "Bot strategy updated") )
                   else (srv, Ok (resp 401 "Unknown player id"))
@@ -336,19 +363,21 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
                   | Error _ -> (srv, Error "unrecognized request")))))
   | Playing game -> (
       match Comms.play_card_son_of_yojson json with
-      | Ok m ->
+      | Ok { Comms.me; card } ->
           let game, r =
-            if valid_pid m.Comms.me then attempt_move game m
-            else (game, resp 401 "Unknown player id")
+            match seat_of_join_id game.seats me with
+            | Some seat -> attempt_move game seat card
+            | None -> (game, resp 401 "Unknown player id")
           in
           (Playing game, Ok r)
       | Error _ -> (
           match Comms.req_son_of_yojson json with
-          | Ok { Comms.player_id } when valid_pid player_id ->
-              ( Playing game,
-                Ok (Comms.state_son_to_yojson (state_for_player game player_id))
-              )
-          | Ok _ -> (Playing game, Error "unknown player id")
+          | Ok { Comms.player_id } -> (
+              match seat_of_join_id game.seats player_id with
+              | Some seat ->
+                  ( Playing game,
+                    Ok (Comms.state_son_to_yojson (state_for_player game seat)) )
+              | None -> (Playing game, Error "unknown player id"))
           | Error _ -> (
               match Comms.bot_mode_son_of_yojson json with
               | Ok _ ->
@@ -358,39 +387,50 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
                   | Ok _ -> (Playing game, Error "game already started")
                   | Error _ -> (Playing game, Error "unrecognized request")))))
 
-(* A visitor without a seat can look at the lobby (who has joined so far). Once
-   the game has started there is nothing to show, so it is an error. *)
+let handle_start ~seed srv join_id =
+  match srv with
+  | Lobby lobby when Option.is_some (seat_of_join_id lobby.seats join_id) ->
+      (start_game ~seed lobby, Ok (resp 200 "Game started"))
+  | Playing game when Option.is_some (seat_of_join_id game.seats join_id) ->
+      (srv, Ok (resp 200 "Game already started"))
+  | _ -> (srv, Ok (resp 401 "Unknown player id"))
+
+let handle_leave srv join_id =
+  match srv with
+  | Lobby lobby -> (
+      match seat_of_join_id lobby.seats join_id with
+      | None -> (srv, Ok (resp 200 "Seat already released"))
+      | Some seat ->
+          let seats = set_seat lobby.seats seat None in
+          let first_join_at =
+            if Array.for_all Option.is_none seats then None
+            else lobby.first_join_at
+          in
+          (Lobby { lobby with seats; first_join_at }, Ok (resp 200 "Seat released")))
+  | Playing game -> (
+      match seat_of_join_id game.seats join_id with
+      | None -> (srv, Ok (resp 200 "Seat already released"))
+      | Some _ when game.over -> (srv, Ok (resp 200 "The game is over"))
+      | Some seat ->
+          print_endline
+            (Printf.sprintf "Seat %d left; a classic bot takes over." seat);
+          (Playing (leave_seat game seat), Ok (resp 200 "Seat handed to a bot")))
+
 let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
+  let srv = tick ~seed srv in
   match Comms.peek_son_of_yojson json with
+  | Ok _ -> (
+      match srv with
+      | Lobby lobby -> (srv, Ok (Comms.state_son_to_yojson (lobby_state lobby)))
+      | Playing _ -> (srv, Error "game already started"))
   | Error _ -> (
       match Comms.leave_son_of_yojson json with
-      | Error _ -> handle_message ~seed srv json
-      | Ok { Comms.leaving } -> (
-          match tick ~seed srv with
-          | Lobby _ as srv -> (srv, Ok (resp 403 "The game has not started"))
-          | Playing game ->
-              if not (valid_pid leaving) then
-                (Playing game, Ok (resp 401 "Unknown player id"))
-              else if game.over then
-                (Playing game, Ok (resp 200 "The game is over"))
-              else if List.mem leaving game.bots then
-                (Playing game, Ok (resp 403 "That seat is played by a bot"))
-              else begin
-                print_endline
-                  (Printf.sprintf "Seat %d left; a classic bot takes over."
-                     leaving);
-                ( Playing (leave_seat game leaving),
-                  Ok (resp 200 "Seat handed to a bot") )
-              end))
-  | Ok _ -> (
-      match tick ~seed srv with
-      | Lobby lobby as srv ->
-          ( srv,
-            Ok
-              (Comms.state_son_to_yojson
-                 (lobby_state ~smart_bots:lobby.smart_bots lobby.joined)) )
-      | Playing _ as srv -> (srv, Error "game already started"))
+      | Ok { Comms.leaving } -> handle_leave srv leaving
+      | Error _ -> (
+          match Comms.start_son_of_yojson json with
+          | Ok { Comms.starting } -> handle_start ~seed srv starting
+          | Error _ -> handle_message ~seed srv json))
 
 (* ---------- HTTP ---------- *)
 
@@ -550,7 +590,14 @@ let run ?(static_dir = "public") seed =
   (* a client that disconnects mid-reply must not kill the server *)
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
   let server =
-    ref (Lobby { joined = []; first_join_at = None; smart_bots = true })
+    ref
+      (Lobby
+         {
+           seats = Array.make num_players None;
+           next_join_id = 0;
+           first_join_at = None;
+           smart_bots = true;
+         })
   in
   Lwt_main.run
     ( Lwt_io.establish_server_with_client_address
