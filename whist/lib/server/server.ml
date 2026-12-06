@@ -9,6 +9,7 @@
 open Lwt.Infix
 open Whist
 
+let () = Random.self_init ()
 let port = 8080
 let num_players = 4
 let round_delay = 3.0 (* seconds the finished round stays on screen *)
@@ -17,6 +18,73 @@ let tick_interval = 0.2 (* seconds between bot / timer checks *)
 
 let bot_names =
   [| "Lady Rose (Bot)"; "Count Bethe (Bot)"; "Duchess Cook (Bot)" |]
+
+let rank_arr =
+  [|
+    "Emperor";
+    "Empress";
+    "King";
+    "Queen";
+    "Grand Duke";
+    "Grand Duchess";
+    "Duke";
+    "Duchess";
+    "Prince";
+    "Princess";
+    "Marquess";
+    "Marchioness";
+    "Earl";
+    "Countess";
+    "Viscount";
+    "Viscountess";
+    "Baron";
+    "Baroness";
+    "Baronet";
+    "Lord";
+    "Lady";
+    "Sir";
+    "Dame";
+    "Peasant";
+    "Tovarisch";
+    "Czar";
+    "Czarina";
+    "Tsarevich";
+    "Tsarevna";
+    "Chairman";
+  |]
+
+(** DELETE [ "Plants and Sciences Building" ] after testing use *)
+let name_arr =
+  [|
+    "Keeton";
+    "Bethe";
+    "Rose";
+    "Becker";
+    "Cook";
+    "Cascadilla";
+    "Risley";
+    "Mary Donlon";
+    "Ginsburg";
+    "Morrison";
+    "Teagle";
+    "Bailey";
+    "Kennedy";
+    "Plants and Sciences Building";
+    "Baker";
+    "Klarman";
+    "Goldwin-Smith";
+    "Hu Shih";
+    "Durak";
+    "Hollister";
+    "Court";
+    "Kay";
+    "Bauer";
+    "Ganędagǫ";
+    "Akwe:kon";
+    "Ujamaa";
+    "Jameson";
+    "Lynah";
+  |]
 
 (* ---------- game state ---------- *)
 
@@ -58,8 +126,8 @@ let new_game ~seed ~bots ~smart_bots names =
   }
 
 let bot_name seat =
-  if seat >= 1 && seat <= Array.length bot_names then bot_names.(seat - 1)
-  else Printf.sprintf "Bot %d" (seat + 1)
+  rank_arr.(Random.int (Array.length rank_arr))
+  ^ name_arr.(Random.int (Array.length name_arr))
 
 (* Seats [humans .. num_players-1] become bots. *)
 let fill_with_bots ~seed ~smart_bots joined =
