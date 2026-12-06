@@ -14,18 +14,12 @@ Namitha Devulapalli - nbd29
 Ashley Sherman - ajs675
 
 ## Building & Running
+from within the whist directory:
 
 ```bash
-cd whist
-opam install . --deps-only --with-test
-dune test
-dune build
+dune build bin/main.bc.js
+cp _build/default/bin/main.bc.js public/
+dune exec lib/server/main_server.exe
 ```
 
-Then serve `whist/public/` with any static HTTP server:
-
-```bash
-python3 -m http.server 3000 -d public
-```
-
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:8080` in your browser.
