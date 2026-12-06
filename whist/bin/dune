@@ -1,4 +1,13 @@
+; (executable
+;  (name main)
+;  (modes js)
+;  (libraries whist js_of_ocaml js_of_ocaml-lwt lwt gui)
+;  (preprocess 
+;   (pps js_of_ocaml-ppx)))
+
 (executable
- (public_name whist)
  (name main)
- (libraries whist))
+ (modes js)
+ (libraries gui whist js_of_ocaml js_of_ocaml-lwt lwt)
+ (preprocess
+  (pps js_of_ocaml-ppx)))
