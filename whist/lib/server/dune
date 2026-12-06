@@ -1,0 +1,3 @@
+(executable
+ (name main_server)
+ (libraries whist unix lwt lwt.unix yojson))

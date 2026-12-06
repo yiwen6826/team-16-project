@@ -178,12 +178,12 @@ let render_last_trick_modal trump_suit =
       let compass_slots =
         List.map
           (fun rel ->
-            let uid = uid_for_rel_seat 0 rel in
+            let uid = uid_for_rel_seat state.my_pid rel in
             let play_opt = List.assoc_opt uid trick.plays in
             let is_winner = uid = trick.winner_uid in
             let label =
               let base =
-                if uid = 0 then seat_display_name uid ^ " (You)"
+                if uid = state.my_pid then seat_display_name uid ^ " (You)"
                 else seat_display_name uid
               in
               if is_winner then base ^ " · Winner" else base

@@ -1,42 +1,35 @@
 type state_son = {
-	game_started : bool;
-	trump : string;
-	player_hand : string list;
-	table : string list;
-	round_number : int;
-	current_player : int;
-	team_0_score : int;
-	team_1_score : int;
-	round_winner : int;
-	round_over : bool;
-	game_over : bool;
+  game_started : bool;
+  round_over : bool; (* 4th card played, end_round done, table not reset *)
+  game_over : bool;
+  trump : string;
+  player_hand : string list; (* the requesting player's hand *)
+  table : string option list; (* seat-indexed: 4 entries, None = no card *)
+  current_suit : string option;
+  legal_cards : string list; (* subset of player_hand the server will accept *)
+  hand_sizes : int list; (* seat-indexed *)
+  names : string list; (* seat-indexed; in the lobby, only seats taken *)
+  round_number : int;
+  current_player : int;
+  team_0_score : int;
+  team_1_score : int;
+  round_winner : int; (* -1 until a round has ended *)
 }
 [@@deriving yojson]
 
-type req_son = {
-	player_id : int;
-}
-[@@deriving yojson]
-
-type get_pid_son = {
-	your_id : int;
-}
-[@@deriving yojson]
-
-type est_ip_son = {
-	my_ip : string
-}
-[@@deriving yojson]
-
+type join_son = { name : string } [@@deriving yojson]
+type req_son = { player_id : int } [@@deriving yojson]
+type get_pid_son = { your_id : int } [@@deriving yojson]
+type est_ip_son = { my_ip : string } [@@deriving yojson]
 
 type play_card_son = {
-	me : int;
-	card : string;
+  me : int;
+  card : string;
 }
 [@@deriving yojson]
 
 type play_resp_son = {
-	code : int;
-	message : string;
+  code : int;
+  message : string;
 }
 [@@deriving yojson]

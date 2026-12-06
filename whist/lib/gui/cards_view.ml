@@ -85,7 +85,7 @@ let render_interactive_card (card : Card.card) ~is_trump ~disabled =
 let render_player_plaque ~uid ~rel_seat ~card_count ~active =
   let team = uid mod 2 in
   let is_keeton = team = 0 in
-  let is_me = uid = 0 in
+  let is_me = uid = state.my_pid in
   let name = seat_display_name uid in
   let plaque_cls =
     Printf.sprintf "player-plaque seat-%s%s" (rel_seat_class rel_seat)
@@ -102,8 +102,8 @@ let render_player_plaque ~uid ~rel_seat ~card_count ~active =
            [ text (if is_me then name ^ " (You)" else name) ];
        ]
       @
-      if is_me then [] else [ el "span" ~cls:"seat-state-note" [ text "Bot" ] ]
-      )
+      (* BOTS (disabled): if is_me then [] else [ el "span" ~cls:"seat-state-note" [ text "Bot" ] ] *)
+      [])
   in
   let meta_row =
     el "div" ~cls:"plaque-meta"

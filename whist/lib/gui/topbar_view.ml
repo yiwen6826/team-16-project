@@ -1,19 +1,16 @@
 open Js_of_ocaml
 open Dom_helpers
 open App_state
-open Game_loop
-open Cards_view
 open Whist
 
 let render_topbar () =
   let center =
-    match state.model with
-    | Some st when state.phase <> Lobby ->
-        let p0 = Model.get_player_by_id st 0 in
-        let info = Model.get_player_view st p0 in
-        let t0, t1 = Model.get_team_scores st in
+    match state.snapshot with
+    | Some (snap : Comms.state_son) when state.phase <> Lobby ->
+        let t0, t1 = (snap.Comms.team_0_score, snap.Comms.team_1_score) in
         let display_round =
-          if info.pi_round_number >= 13 then 13 else info.pi_round_number + 1
+          if snap.Comms.round_number >= 13 then 13
+          else snap.Comms.round_number + 1
         in
         el "div" ~cls:"scoreboard"
           ~attrs:[ ("aria-label", "Team score across 13 rounds") ]
@@ -59,6 +56,7 @@ let render_topbar () =
   in
   let actions =
     [ (rules_btn :> Dom.node Js.t) ]
+    (* NEW DEAL (disabled): needs a server restart message.
     @
     if state.phase <> Lobby then
       [
@@ -67,7 +65,7 @@ let render_topbar () =
            [ text "New Deal" ]
           :> Dom.node Js.t);
       ]
-    else []
+    else [] *)
   in
   el "header" ~cls:"topbar"
     [

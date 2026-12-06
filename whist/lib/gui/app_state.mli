@@ -1,9 +1,11 @@
 open Js_of_ocaml
 open Whist
 
+(* BOTS (disabled): bots now live, if at all, on the server.
 type bot_mode =
   | Smart_bot
   | Classic_bot
+*)
 
 type phase =
   | Lobby
@@ -27,11 +29,18 @@ type trick_record = {
 
 type app_state = {
   mutable phase : phase;
-  mutable model : Model.state option;
+  mutable snapshot : Comms.state_son option;
+      (** latest state received from the server *)
+  mutable my_pid : int;  (** seat assigned by the server *)
+  mutable joined : bool;  (** true once the server has assigned a seat *)
+  mutable disconnected : bool;  (** last poll failed *)
   mutable player_name : string;
+  mutable names : string list;  (** seat names, in seat order *)
+  (* SEED / BOTS (disabled):
   mutable seed_text : string;
   mutable active_seed : int;
-  mutable bot_mode : bot_mode;
+  mutable bot_mode : bot_mode; *)
+  mutable last_round_suit : Card.suit option;
   mutable tricks_won : int array;
   mutable last_trick : trick_record option;
   mutable status_message : string;
@@ -58,7 +67,19 @@ val rel_seat_for : int -> int -> rel_seat
 val uid_for_rel_seat : int -> rel_seat -> int
 val rel_seat_class : rel_seat -> string
 val initials_for : int -> string
-val is_card_legal : Model.state -> Model.player -> Card.card -> bool
-val count_table_cards : Model.table -> int
-val choose_bot_card : Model.player_information -> Card.card
-val current_round_turn_status : Model.state -> string
+val suit_of_comms : string -> Card.suit
+(** [suit_of_comms s] parses a suit sent by the server. *)
+
+val hand_of : Comms.state_son -> Card.card list
+(** [hand_of snap] is the local player's hand. *)
+
+val table_at : Comms.state_son -> int -> Card.card option
+(** [table_at snap uid] is the card seat [uid] has on the table, if any. *)
+
+val is_card_legal : Comms.state_son -> Card.card -> bool
+(** [is_card_legal snap card] is true if the server lists [card] as playable. *)
+
+val count_table_cards : Comms.state_son -> int
+val current_round_turn_status : Comms.state_son -> string
+
+(* val choose_bot_card : Model.player_information -> Card.card  (disabled) *)
