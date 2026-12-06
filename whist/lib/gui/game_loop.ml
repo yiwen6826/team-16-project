@@ -5,6 +5,10 @@ open Whist
 
 let poll_interval = 0.5
 
+(* The server reports the 4th card and "round over" in one message. This is how
+   long the four laid cards stay on the table before they are collected. *)
+let reveal_delay = 1.0
+
 (** [record_round snap] runs once when a round finishes: it credits the winner
     and remembers the plays for the "last round" modal. *)
 let record_round (snap : Comms.state_son) =
@@ -63,12 +67,33 @@ let apply_snapshot (snap : Comms.state_son) =
     | Some s when not snap.round_over ->
         state.last_round_suit <- Some (suit_of_comms s)
     | _ -> ());
-    if snap.round_over && not was_round_over then record_round snap;
-    state.phase <-
-      (if snap.game_over then Game_complete
-       else if snap.round_over then Trick_complete snap.round_winner
-       else Playing);
-    state.status_message <- status_for snap
+    let target =
+      if snap.game_over then Game_complete
+      else if snap.round_over then Trick_complete snap.round_winner
+      else Playing
+    in
+    if snap.round_over && not was_round_over then begin
+      record_round snap;
+      (* Show the finished round with all four cards laid (the table view
+         ignores turns while round_over is set), then switch to the collect
+         view. Without this the 4th card is swept away the moment it lands. *)
+      state.phase <- Playing;
+      let gen = state.gen in
+      Lwt.async (fun () ->
+          let* () = Lwt_js.sleep reveal_delay in
+          (match state.snapshot with
+          | Some s when state.gen = gen && s.round_over && state.phase = Playing
+            ->
+              state.phase <- target;
+              state.status_message <- status_for s;
+              render ()
+          | _ -> ());
+          Lwt.return_unit)
+    end
+    else begin
+      state.phase <- target;
+      state.status_message <- status_for snap
+    end
   end;
   state.snapshot <- Some snap
 
@@ -164,8 +189,15 @@ let join () =
           render ();
           Lwt.return_unit)
 
-(** NOTE: the server has no "leave" message yet, so the seat stays taken. *)
+(** Tells the server to hand this player's seat to a classic bot, then returns
+    to the lobby screen. The seat cannot be taken back. *)
 let return_to_lobby () =
+  if state.joined then begin
+    let pid = state.my_pid in
+    Lwt.async (fun () ->
+        let* _ = Net.leave pid in
+        Lwt.return_unit)
+  end;
   state.gen <- state.gen + 1;
   state.phase <- Lobby;
   state.snapshot <- None;
@@ -179,7 +211,7 @@ let return_to_lobby () =
 
 let play_human_card (card : Card.card) =
   match (state.phase, state.snapshot) with
-  | Playing, Some _ ->
+  | Playing, Some (snap : Comms.state_son) when not snap.Comms.round_over ->
       let gen = state.gen in
       Lwt.async (fun () ->
           let* res = Net.send_move state.my_pid (Card.string_of_card card) in

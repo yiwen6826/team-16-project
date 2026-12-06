@@ -18,6 +18,7 @@ type state_son = {
 }
 [@@deriving yojson]
 
+type leave_son = { leaving : int } [@@deriving yojson]
 type join_son = { name : string } [@@deriving yojson]
 type peek_son = { peek : bool } [@@deriving yojson]
 

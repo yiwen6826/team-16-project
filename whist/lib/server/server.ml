@@ -23,6 +23,8 @@ type game = {
   names : string list; (* seat-indexed, bots included *)
   bots : int list; (* seats played by the server *)
   smart_bots : bool; (* true: Bot.smart_move, false: Bot.next_move *)
+  replaced : int list;
+      (* seats humans left mid-game; always played by classic bots *)
   moves_in_round : int;
   rounds_done : int;
   round_ends_at : float option;
@@ -46,6 +48,7 @@ let new_game ~seed ~bots ~smart_bots names =
     names;
     bots;
     smart_bots;
+    replaced = [];
     moves_in_round = 0;
     rounds_done = 0;
     round_ends_at = None;
@@ -207,6 +210,16 @@ let tick ~seed srv =
 
 (* ---------- bots ---------- *)
 
+(* A human left mid-game: their seat is played by a classic bot from now on.
+   Ids stay fixed, so nobody else's seat number changes. *)
+let leave_seat game pid =
+  {
+    game with
+    bots = pid :: game.bots;
+    replaced = pid :: game.replaced;
+    names = List.mapi (fun i n -> if i = pid then bot_name pid else n) game.names;
+  }
+
 let is_bot_turn game =
   (not game.over)
   && game.round_ends_at = None
@@ -222,7 +235,8 @@ let bot_step (server : server ref) : unit Lwt.t =
       let pid = current_player game in
       let stamp = (game.rounds_done, game.moves_in_round) in
       let info = view game pid in
-      let choose = if game.smart_bots then Bot.smart_move else Bot.next_move in
+      let smart = game.smart_bots && not (List.mem pid game.replaced) in
+      let choose = if smart then Bot.smart_move else Bot.next_move in
       Lwt.catch
         (fun () -> Lwt_preemptive.detach choose info >|= Option.some)
         (fun exn ->
@@ -342,7 +356,26 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
 let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
   match Comms.peek_son_of_yojson json with
-  | Error _ -> handle_message ~seed srv json
+  | Error _ -> (
+      match Comms.leave_son_of_yojson json with
+      | Error _ -> handle_message ~seed srv json
+      | Ok { Comms.leaving } -> (
+          match tick ~seed srv with
+          | Lobby _ as srv -> (srv, Ok (resp 403 "The game has not started"))
+          | Playing game ->
+              if not (valid_pid leaving) then
+                (Playing game, Ok (resp 401 "Unknown player id"))
+              else if game.over then
+                (Playing game, Ok (resp 200 "The game is over"))
+              else if List.mem leaving game.bots then
+                (Playing game, Ok (resp 403 "That seat is played by a bot"))
+              else begin
+                print_endline
+                  (Printf.sprintf "Seat %d left; a classic bot takes over."
+                     leaving);
+                ( Playing (leave_seat game leaving),
+                  Ok (resp 200 "Seat handed to a bot") )
+              end))
   | Ok _ -> (
       match tick ~seed srv with
       | Lobby lobby as srv ->

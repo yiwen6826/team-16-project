@@ -45,6 +45,11 @@ let fetch_lobby () =
   rpc ~to_yojson:Comms.peek_son_to_yojson ~of_yojson:Comms.state_son_of_yojson
     { Comms.peek = true }
 
+let leave pid =
+  rpc ~to_yojson:Comms.leave_son_to_yojson
+    ~of_yojson:Comms.play_resp_son_of_yojson
+    { Comms.leaving = pid }
+
 let set_bot_mode pid smart_bots =
   rpc ~to_yojson:Comms.bot_mode_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson

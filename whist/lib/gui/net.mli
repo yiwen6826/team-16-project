@@ -15,3 +15,6 @@ val set_bot_mode : int -> bool -> (Comms.play_resp_son, string) result Lwt.t
 
 val send_move : int -> string -> (Comms.play_resp_son, string) result Lwt.t
 (** [send_move pid card] asks the server to play [card] for seat [pid]. *)
+
+val leave : int -> (Comms.play_resp_son, string) result Lwt.t
+(** [leave pid] gives up seat [pid]; the server replaces it with a bot. *)
