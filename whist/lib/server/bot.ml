@@ -48,6 +48,7 @@ let lowest cards =
     [info.pi_current_cards] is empty. *)
 let next_move { Whist.Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
   Unix.sleep 1;
+  let open Whist in
   match pi_current_suit with
   | None ->
       let non_trump_cards =
@@ -59,7 +60,9 @@ let next_move { Whist.Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
       else highest (Whist.Model.list_of_hand pi_current_cards)
   | Some s ->
       let current_suit_cards =
-        List.filter (fun (card : Whist.Card.card) -> card.suit = s) (Whist.Model.list_of_hand pi_current_cards)
+        List.filter
+          (fun (card : Card.card) -> card.suit = s)
+          (Model.list_of_hand pi_current_cards)
       in
       if current_suit_cards <> [] then highest current_suit_cards
       else
@@ -97,7 +100,8 @@ let beats trump (c : Whist.Card.card) (w : Whist.Card.card) =
     has been played, and otherwise the highest card of suit [led]. Requires:
     [played] contains at least one card of suit [led] or of suit [trump]. *)
 let current_winner trump led (played : Whist.Card.card list) =
-  let trumps = List.filter (fun (c : Whist.Card.card) -> c.suit = trump) played in
+  let open Whist in
+  let trumps = List.filter (fun (c : Card.card) -> c.suit = trump) played in
   if trumps <> [] then highest trumps
   else
     let led_cards = List.filter (fun (c : Whist.Card.card) -> c.suit = led) played in
@@ -146,6 +150,7 @@ let smart_move
       pi_my_uid = my_uid;
       _;
     } =
+  let open Whist in
   match current_suit with
   | None -> (
       let non_trump_cards =
@@ -177,7 +182,9 @@ let smart_move
           | [] -> highest (Whist.Model.list_of_hand current_cards)
           | _ -> highest (longest non_empty)))
   | Some v ->
-      let played = List.filter_map Fun.id (Array.to_list (Whist.Model.array_of_table table)) in
+      let played =
+        List.filter_map Fun.id (Array.to_list (Model.array_of_table table))
+      in
       let winner = current_winner trump v played in
       let partner_wins = partner_winning my_uid table winner in
       let led_suit_cards =
