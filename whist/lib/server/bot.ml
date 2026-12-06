@@ -1,6 +1,6 @@
 (** [rank_value rank] is the numeric strength of [rank]: [n] for [Number n],
     then 11 for Jack, 12 for Queen, 13 for King and 14 for Ace. *)
-let rank_value (rank : Card.rank) =
+let rank_value (rank : Whist.Card.rank) =
   match rank with
   | Number n -> n
   | Jack -> 11
@@ -15,7 +15,7 @@ let highest cards =
   match cards with
   | first :: rest ->
       List.fold_left
-        (fun (acc : Card.card) (a : Card.card) ->
+        (fun (acc : Whist.Card.card) (a : Whist.Card.card) ->
           if rank_value acc.rank > rank_value a.rank then acc else a)
         first rest
   | _ -> failwith "highest: empty list"
@@ -27,7 +27,7 @@ let lowest cards =
   match cards with
   | first :: rest ->
       List.fold_left
-        (fun (acc : Card.card) (a : Card.card) ->
+        (fun (acc : Whist.Card.card) (a : Whist.Card.card) ->
           if rank_value acc.rank < rank_value a.rank then acc else a)
         first rest
   | _ -> failwith "lowest: empty list"
@@ -46,7 +46,8 @@ let lowest cards =
     cards share the same rank, any of them may be chosen. Requires:
     [info.pi_current_cards] is non-empty. Raises: [Failure] if
     [info.pi_current_cards] is empty. *)
-let next_move { Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
+let next_move { Whist.Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
+  let open Whist in
   match pi_current_suit with
   | None ->
       let non_trump_cards =
@@ -58,7 +59,9 @@ let next_move { Model.pi_current_suit; pi_trump; pi_current_cards; _ } =
       else highest (Model.list_of_hand pi_current_cards)
   | Some s ->
       let current_suit_cards =
-        List.filter (fun (card : Card.card) -> card.suit = s) (Model.list_of_hand pi_current_cards)
+        List.filter
+          (fun (card : Card.card) -> card.suit = s)
+          (Model.list_of_hand pi_current_cards)
       in
       if current_suit_cards <> [] then highest current_suit_cards
       else
@@ -86,7 +89,7 @@ let longest hands =
     [trump] is the trump suit: either [c] has the same suit as [w] and a higher
     rank, or [c] is a trump and [w] is not. A card of a different non-trump suit
     never beats [w]. *)
-let beats trump (c : Card.card) (w : Card.card) =
+let beats trump (c : Whist.Card.card) (w : Whist.Card.card) =
   (c.suit = w.suit && rank_value c.rank > rank_value w.rank)
   || (c.suit = trump && w.suit <> trump)
 
@@ -95,7 +98,8 @@ let beats trump (c : Card.card) (w : Card.card) =
     [trump] is the trump suit. It is the highest trump in [played] if any trump
     has been played, and otherwise the highest card of suit [led]. Requires:
     [played] contains at least one card of suit [led] or of suit [trump]. *)
-let current_winner trump led (played : Card.card list) =
+let current_winner trump led (played : Whist.Card.card list) =
+  let open Whist in
   let trumps = List.filter (fun (c : Card.card) -> c.suit = trump) played in
   if trumps <> [] then highest trumps
   else
@@ -107,9 +111,9 @@ let current_winner trump led (played : Card.card list) =
     currently winning the trick. The partner is the player with id
     [(my_id + 2) mod 4]. It is [false] if the partner has not played yet.
     Requires: [my_id] is between 0 and 3. *)
-let partner_winning my_id (table : Model.table) curr_winner =
+let partner_winning my_id (table : Whist.Model.table) curr_winner =
   let partner_id = (my_id + 2) mod 4 in
-  match (Model.array_of_table table).(partner_id) with
+  match (Whist.Model.array_of_table table).(partner_id) with
   | None -> false
   | Some card -> card = curr_winner
 
@@ -138,13 +142,14 @@ let partner_winning my_id (table : Model.table) curr_winner =
     of suit [s]. Raises: [Failure] if [info.pi_current_cards] is empty. *)
 let smart_move
     {
-      Model.pi_current_suit = current_suit;
+      Whist.Model.pi_current_suit = current_suit;
       pi_trump = trump;
       pi_current_cards = current_cards;
       pi_table = table;
       pi_my_uid = my_uid;
       _;
     } =
+  let open Whist in
   match current_suit with
   | None -> (
       let non_trump_cards =
@@ -176,7 +181,9 @@ let smart_move
           | [] -> highest (Model.list_of_hand current_cards)
           | _ -> highest (longest non_empty)))
   | Some v ->
-      let played = List.filter_map Fun.id (Array.to_list (Model.array_of_table table)) in
+      let played =
+        List.filter_map Fun.id (Array.to_list (Model.array_of_table table))
+      in
       let winner = current_winner trump v played in
       let partner_wins = partner_winning my_uid table winner in
       let led_suit_cards =
