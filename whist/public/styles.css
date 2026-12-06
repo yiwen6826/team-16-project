@@ -973,6 +973,7 @@ button.playing-card:disabled {
   flex-direction: column;
   align-items: center;
   line-height: 0.88;
+  gap: 3px;
 }
 
 .card-corner-top {
