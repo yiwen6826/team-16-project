@@ -203,14 +203,12 @@ let get_player_by_id state id =
 let get_round_winner state =
   let rs = state.round_state in
   if rs.current_player <> rs.first_player then
-    raise Exceptions.MalformedInternalArg
+    (* raise Exceptions.MalformedInternalArg *)
+    -1
   else
-    let current_suit =
-      match rs.current_suit with
-      | None -> raise Exceptions.MalformedInternalArg
-      | Some s -> s
-    in
-    Card.max_card rs.table rs.trump_suit current_suit
+    match rs.current_suit with
+    | None -> (*raise Exceptions.MalformedInternalArg*) -1
+    | Some s -> Card.max_card rs.table rs.trump_suit s
 
 let get_team_scores state = state.scores
 
@@ -219,20 +217,17 @@ let get_team_scores state = state.scores
 let string_of_hand hand =
   List.fold_left (fun acc card -> acc ^ Card.string_of_card card ^ " ") "" hand
 
-(** takes a [Model.table] input (exposed as [Card.card option list]) and returns
-    its string representation *)
-let string_of_table (table : table) viewer_id =
-  (Array.to_list table)
-  |> List.mapi (fun id card ->
-      let player_label =
-        if id = viewer_id then "You" else Printf.sprintf "Player %d" (id + 1)
-      in
-      let played =
-        match card with
-        | None -> "XX"
-        | Some c -> Card.string_of_card c
-      in
-      Printf.sprintf "%s [%s]" player_label played)
-  |> String.concat "  "
+let string_list_of_table table =
+  Array.to_list
+    (Array.map
+       (fun x ->
+         match x with
+         | None -> "XX"
+         | Some c -> Card.string_of_card c)
+       table)
 
+let string_of_hand (hand : hand) = List.map (fun x -> Card.string_of_card x) hand
+(* let  *)
 
+let array_of_table (table : table) : Card.card option array = table
+let list_of_hand (hand : hand) : Card.card list = hand

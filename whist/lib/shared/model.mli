@@ -1,9 +1,9 @@
-type hand = Card.card list
+type hand
 (** Rep. Invariant - in whist, the number of cards in a hand in always >=0 and
     <= 13 AF : any [None] represents a lack of a card, whereas a [Some card] is
     an existing card of some valid suit and rank *)
 
-type table = Card.card option array
+type table
 (* array of four cards that may be in play*)
 
 type player
@@ -51,5 +51,8 @@ val get_player_by_id : state -> int -> player
 val get_round_winner : state -> int
 val get_team_scores : state -> int * int
 val end_round : state -> state
-val string_of_table : table -> int -> string
-val string_of_hand : hand -> string
+val string_list_of_table : table -> string list
+val string_of_hand : hand -> string list
+(* val array_of_table : table -> Card.card option array *)
+val list_of_hand : hand -> Card.card list
+val array_of_table : table -> Card.card option array

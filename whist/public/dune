@@ -1,0 +1,7 @@
+(rule
+ (target main.bc.js)
+ (deps ../bin/main.bc.js)
+ (mode
+  (promote (until-clean)))
+ (action
+  (copy %{deps} %{target})))

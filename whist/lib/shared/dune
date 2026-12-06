@@ -1,0 +1,6 @@
+(library
+ (name whist)
+ (public_name whist)
+ (libraries yojson ppx_deriving_yojson.runtime)
+ (preprocess
+  (pps ppx_deriving_yojson)))
