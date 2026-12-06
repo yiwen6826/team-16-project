@@ -101,6 +101,44 @@ let rec poll ~gen =
     let* () = refresh_once ~gen in
     poll ~gen
 
+let lobby_watch_interval = 1.0
+
+(** Before the player has a seat there is no id to poll with, so this asks the
+    server for a read-only view of the lobby (who has joined so far). It stops
+    once the player joins, the generation changes, or the server says the game
+    has already started. *)
+let rec watch_lobby ~gen =
+  if state.gen <> gen || state.joined then Lwt.return_unit
+  else
+    let* res = Net.fetch_lobby () in
+    if state.gen <> gen || state.joined then Lwt.return_unit
+    else
+      match res with
+      | Ok snap ->
+          if state.disconnected || state.snapshot <> Some snap then begin
+            if state.disconnected then state.error_banner <- None;
+            state.disconnected <- false;
+            apply_snapshot snap;
+            render ()
+          end;
+          let* () = Lwt_js.sleep lobby_watch_interval in
+          watch_lobby ~gen
+      | Error "game already started" ->
+          state.error_banner <-
+            Some "A game is already in progress, so no seats are open.";
+          render ();
+          Lwt.return_unit
+      | Error msg ->
+          if not state.disconnected then begin
+            state.disconnected <- true;
+            state.error_banner <- Some ("Connection problem: " ^ msg);
+            render ()
+          end;
+          let* () = Lwt_js.sleep (2.0 *. lobby_watch_interval) in
+          watch_lobby ~gen
+
+let start_lobby_watch () = Lwt.async (fun () -> watch_lobby ~gen:state.gen)
+
 let join () =
   let name =
     let t = String.trim state.player_name in
@@ -136,7 +174,8 @@ let return_to_lobby () =
   state.last_trick <- None;
   state.last_trick_open <- false;
   state.error_banner <- None;
-  render ()
+  render ();
+  start_lobby_watch ()
 
 let play_human_card (card : Card.card) =
   match (state.phase, state.snapshot) with

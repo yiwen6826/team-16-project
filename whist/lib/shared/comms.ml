@@ -19,6 +19,7 @@ type state_son = {
 [@@deriving yojson]
 
 type join_son = { name : string } [@@deriving yojson]
+type peek_son = { peek : bool } [@@deriving yojson]
 
 (* Sent by a seated player to pick the bot strategy while in the lobby. *)
 type bot_mode_son = {

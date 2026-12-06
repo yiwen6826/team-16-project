@@ -272,7 +272,7 @@ let rec ticker ~seed (server : server ref) =
 
 (* ---------- request handling (transport independent) ---------- *)
 
-let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
+let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
   match tick ~seed srv with
   | Lobby lobby as srv -> (
@@ -336,6 +336,21 @@ let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
                   match Comms.join_son_of_yojson json with
                   | Ok _ -> (Playing game, Error "game already started")
                   | Error _ -> (Playing game, Error "unrecognized request")))))
+
+(* A visitor without a seat can look at the lobby (who has joined so far).
+   Once the game has started there is nothing to show, so it is an error. *)
+let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
+    server * (Yojson.Safe.t, string) result =
+  match Comms.peek_son_of_yojson json with
+  | Error _ -> handle_message ~seed srv json
+  | Ok _ -> (
+      match tick ~seed srv with
+      | Lobby lobby as srv ->
+          ( srv,
+            Ok
+              (Comms.state_son_to_yojson
+                 (lobby_state ~smart_bots:lobby.smart_bots lobby.joined)) )
+      | Playing _ as srv -> (srv, Error "game already started"))
 
 (* ---------- HTTP ---------- *)
 

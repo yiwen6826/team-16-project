@@ -96,6 +96,13 @@ let render_lobby () =
             (name_input :> Dom.node Js.t);
           ];
         render_roster ();
+        el "p" ~cls:"muted-note"
+          [
+            text
+              (match List.length state.names with
+              | 0 -> "No one has joined yet."
+              | n -> Printf.sprintf "%d of 4 seats taken." n);
+          ];
         (submit_btn :> Dom.node Js.t);
       ]
     end
