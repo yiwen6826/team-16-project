@@ -1,3 +1,15 @@
+type memory
+(** What a bot remembers about the game so far: the cards played in tricks that
+    have already finished. *)
+
+val empty_memory : memory
+(** [empty_memory] is the memory of a bot at the start of a game: no cards have
+    been seen yet. *)
+
+val observe : memory -> Whist.Model.table -> memory
+(** [observe mem table] is [mem] updated with every card on [table], which
+    should hold a finished trick. *)
+
 val next_move : Whist.Model.player_information -> Whist.Card.card
 (** [next_move info] is the card the bot plays given the game state [info]. The
     bot follows a fixed, simple strategy and does not consider the cards already
@@ -74,3 +86,8 @@ val slightly_smarter_move : Whist.Model.player_information -> Whist.Card.card
     Requires: [info.pi_current_cards] is non-empty, and if
     [info.pi_current_suit] is [Some s], [info.pi_table] holds at least one card
     of suit [s]. Raises: [Failure] if [info.pi_current_cards] is empty. *)
+
+val counting_move : memory -> Whist.Model.player_information -> Whist.Card.card
+(** [counting_move mem info] is the card the card-counting bot plays, using its
+    memory [mem] of earlier tricks. Placeholder: currently plays the same card
+    as [slightly_smarter_move]. *)

@@ -1,3 +1,19 @@
+type memory = {
+  played : Whist.Card.card list; (* every card from finished tricks *)
+}
+
+(** [empty_memory] is the memory of a bot at the start of a game: no cards have
+    been seen yet. *)
+let empty_memory = { played = [] }
+
+(** [observe mem table] is [mem] updated with every card on [table], which
+    should hold a finished trick. *)
+let observe mem (table : Whist.Model.table) =
+  let trick =
+    List.filter_map Fun.id (Array.to_list (Whist.Model.array_of_table table))
+  in
+  { played = trick @ mem.played }
+
 (** [rank_value rank] is the numeric strength of [rank]: [n] for [Number n],
     then 11 for Jack, 12 for Queen, 13 for King and 14 for Ace. *)
 let rank_value (rank : Whist.Card.rank) =
@@ -116,7 +132,9 @@ let current_winner trump led (played : Whist.Card.card list) =
   let trumps = List.filter (fun (c : Card.card) -> c.suit = trump) played in
   if trumps <> [] then highest trumps
   else
-    let led_cards = List.filter (fun (c : Whist.Card.card) -> c.suit = led) played in
+    let led_cards =
+      List.filter (fun (c : Whist.Card.card) -> c.suit = led) played
+    in
     highest led_cards
 
 (** [partner_winning my_id table curr_winner] is [true] if the partner of player
@@ -162,6 +180,7 @@ let smart_move
       pi_my_uid = my_uid;
       _;
     } =
+  Unix.sleep 1;
   let open Whist in
   match current_suit with
   | None -> (
@@ -171,7 +190,9 @@ let smart_move
           (Whist.Model.list_of_hand current_cards)
       in
       let aces =
-        List.filter (fun (card : Whist.Card.card) -> card.rank = Ace) non_trump_cards
+        List.filter
+          (fun (card : Whist.Card.card) -> card.rank = Ace)
+          non_trump_cards
       in
       match aces with
       | first :: _ -> first
@@ -217,7 +238,8 @@ let smart_move
       else
         let beats_winner_trumps =
           List.filter
-            (fun (c : Whist.Card.card) -> c.suit = trump && beats trump c winner)
+            (fun (c : Whist.Card.card) ->
+              c.suit = trump && beats trump c winner)
             (Whist.Model.list_of_hand current_cards)
         in
         if (not partner_wins) && beats_winner_trumps <> [] then
@@ -285,6 +307,7 @@ let slightly_smarter_move
       pi_my_uid = my_uid;
       _;
     } =
+  Unix.sleep 1;
   let open Whist in
   let current_cards = Model.list_of_hand hand in
   match current_suit with
@@ -372,3 +395,8 @@ let slightly_smarter_move
           let non_empty = List.filter (fun hand -> hand <> []) suit_hands in
           if non_empty = [] then lowest current_cards
           else lowest (shortest non_empty)
+
+(** [counting_move mem info] is the card the card-counting bot plays, using its
+    memory [mem] of earlier tricks. Placeholder: currently plays the same card
+    as [slightly_smarter_move]. *)
+let counting_move (_mem : memory) info = slightly_smarter_move info

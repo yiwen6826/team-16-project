@@ -5,7 +5,7 @@
 
    If the lobby is not full [lobby_timeout] seconds after the first player
    joins, the empty seats are played by bots. The lobby's "smart bots" setting
-   picks Bot.smart_move (true, the default) or Bot.next_move (false). *)
+   picks Bot.counting_move (true, the default) or Bot.next_move (false). *)
 open Lwt.Infix
 open Whist
 
@@ -24,7 +24,8 @@ type game = {
   state : Model.state;
   names : string list; (* seat-indexed, bots included *)
   bots : int list; (* seats played by the server *)
-  smart_bots : bool; (* true: Bot.smart_move, false: Bot.next_move *)
+  smart_bots : bool;
+  (* true: Bot.counting_move, false: Bot.next_move *)
   replaced : int list;
       (* seats humans left mid-game; always played by classic bots *)
   moves_in_round : int;
@@ -32,6 +33,7 @@ type game = {
   round_ends_at : float option;
       (* Some t: end_round done, new_round due at time t *)
   over : bool;
+  memories : Bot.memory array; (* one per seat; updated after each trick *)
 }
 
 type lobby = {
@@ -55,6 +57,7 @@ let new_game ~seed ~bots ~smart_bots names =
     rounds_done = 0;
     round_ends_at = None;
     over = false;
+    memories = Array.make num_players Bot.empty_memory;
   }
 
 let bot_name seat =
@@ -187,9 +190,16 @@ let attempt_move game (m : Comms.play_card_son) : game * Yojson.Safe.t =
 
 (* ---------- timers: round ending and lobby timeout ---------- *)
 
-(* Second half of the ending: reset the table for the next round. *)
+(* Second half of the ending: every bot records the finished trick in its
+   memory, then the table is reset for the next round. *)
 let finish_round game =
-  { game with state = Model.new_round game.state; round_ends_at = None }
+  let table = (view game 0).pi_table in
+  {
+    game with
+    state = Model.new_round game.state;
+    round_ends_at = None;
+    memories = Array.map (fun m -> Bot.observe m table) game.memories;
+  }
 
 let expire_round game =
   match game.round_ends_at with
@@ -232,10 +242,11 @@ let is_bot_turn game =
   (not game.over) && game.round_ends_at = None
   && List.mem (current_player game) game.bots
 
-(* If it is a bot's turn, asks Bot.next_move for a card and plays it. The call
-   runs in a worker thread, so a blocking delay inside the bot never freezes the
-   HTTP server. The game is re-read afterwards and the move is dropped if
-   anything changed in the meantime. *)
+(* If it is a bot's turn, asks the seat's bot for a card and plays it:
+   Bot.counting_move with that seat's memory when smart bots are on, otherwise
+   Bot.next_move. The call runs in a worker thread, so a blocking delay inside
+   the bot never freezes the HTTP server. The game is re-read afterwards and the
+   move is dropped if anything changed in the meantime. *)
 let bot_step (server : server ref) : unit Lwt.t =
   match !server with
   | Playing game when is_bot_turn game -> (
@@ -243,7 +254,9 @@ let bot_step (server : server ref) : unit Lwt.t =
       let stamp = (game.rounds_done, game.moves_in_round) in
       let info = view game pid in
       let smart = game.smart_bots && not (List.mem pid game.replaced) in
-      let choose = if smart then Bot.smart_move else Bot.next_move in
+      let choose =
+        if smart then Bot.counting_move game.memories.(pid) else Bot.next_move
+      in
       Lwt.catch
         (fun () -> Lwt_preemptive.detach choose info >|= Option.some)
         (fun exn ->
