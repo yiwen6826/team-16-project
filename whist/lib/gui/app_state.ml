@@ -41,6 +41,7 @@ type app_state = {
   mutable status_message : string;
   mutable error_banner : string option;
   mutable rules_open : bool;
+  mutable confirm_exit_open : bool;
   mutable last_trick_open : bool;
   mutable gen : int;
 }
@@ -63,6 +64,7 @@ let state : app_state =
     status_message = "";
     error_banner = None;
     rules_open = false;
+    confirm_exit_open = false;
     last_trick_open = false;
     gen = 0;
   }

@@ -33,7 +33,10 @@ let render_table (snap : Comms.state_son) =
   in
 
   let lobby_btn =
-    make_button ~cls:"status-inline-action" ~on_click:return_to_lobby
+    make_button ~cls:"status-inline-action"
+      ~on_click:(fun () ->
+        state.confirm_exit_open <- true;
+        render ())
       [ icon_logout (); el "span" [ text "Lobby" ] ]
   in
 

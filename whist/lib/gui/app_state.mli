@@ -1,11 +1,8 @@
 open Js_of_ocaml
 open Whist
 
-(* BOTS (disabled): bots now live, if at all, on the server.
-type bot_mode =
-  | Smart_bot
-  | Classic_bot
-*)
+(* BOTS (disabled): bots now live, if at all, on the server. type bot_mode = |
+   Smart_bot | Classic_bot *)
 
 type phase =
   | Lobby
@@ -38,16 +35,15 @@ type app_state = {
   mutable disconnected : bool;  (** last poll failed *)
   mutable player_name : string;
   mutable names : string list;  (** seat names, in seat order *)
-  (* SEED / BOTS (disabled):
-  mutable seed_text : string;
-  mutable active_seed : int;
-  mutable bot_mode : bot_mode; *)
+  (* SEED / BOTS (disabled): mutable seed_text : string; mutable active_seed :
+     int; mutable bot_mode : bot_mode; *)
   mutable last_round_suit : Card.suit option;
   mutable tricks_won : int array;
   mutable last_trick : trick_record option;
   mutable status_message : string;
   mutable error_banner : string option;
   mutable rules_open : bool;
+  mutable confirm_exit_open : bool;
   mutable last_trick_open : bool;
   mutable gen : int;
 }
@@ -69,6 +65,7 @@ val rel_seat_for : int -> int -> rel_seat
 val uid_for_rel_seat : int -> rel_seat -> int
 val rel_seat_class : rel_seat -> string
 val initials_for : int -> string
+
 val suit_of_comms : string -> Card.suit
 (** [suit_of_comms s] parses a suit sent by the server. *)
 
@@ -84,4 +81,4 @@ val is_card_legal : Comms.state_son -> Card.card -> bool
 val count_table_cards : Comms.state_son -> int
 val current_round_turn_status : Comms.state_son -> string
 
-(* val choose_bot_card : Model.player_information -> Card.card  (disabled) *)
+(* val choose_bot_card : Model.player_information -> Card.card (disabled) *)
