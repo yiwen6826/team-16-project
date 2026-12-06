@@ -1,7 +1,7 @@
 (* server.ml: a small hand-written HTTP/1.1 front end on Lwt_io, so the only
-   dependencies are lwt.unix and yojson. POST /rpc takes the JSON messages;
-   any GET serves a static file (index.html, main.bc.js, css) from static_dir.
-   Not supported on purpose: keep-alive, chunked bodies, TLS.
+   dependencies are lwt.unix and yojson. POST /rpc takes the JSON messages; any
+   GET serves a static file (index.html, main.bc.js, css) from static_dir. Not
+   supported on purpose: keep-alive, chunked bodies, TLS.
 
    If the lobby is not full [lobby_timeout] seconds after the first player
    joins, the empty seats are played by bots. The lobby's "smart bots" setting
@@ -14,7 +14,9 @@ let num_players = 4
 let round_delay = 3.0 (* seconds the finished round stays on screen *)
 let lobby_timeout = 120.0 (* seconds after the first join before bots fill in *)
 let tick_interval = 0.2 (* seconds between bot / timer checks *)
-let bot_names = [| "Lady Rose (Bot)"; "Count Bethe (Bot)"; "Duchess Cook (Bot)" |]
+
+let bot_names =
+  [| "Lady Rose (Bot)"; "Count Bethe (Bot)"; "Duchess Cook (Bot)" |]
 
 (* ---------- game state ---------- *)
 
@@ -79,11 +81,13 @@ let legal_card_list game pid =
     let player = Model.get_player_by_id game.state pid in
     Model.list_of_hand (view game pid).pi_current_cards
     |> List.filter (fun card ->
-           try Model.valid_move game.state player card
-           with
-           | Exceptions.OutOfOrder | Exceptions.CardNotHeld
-           | Exceptions.IllegalCard
-           -> false)
+        try Model.valid_move game.state player card
+        with
+        | Exceptions.OutOfOrder
+        | Exceptions.CardNotHeld
+        | Exceptions.IllegalCard
+        ->
+          false)
 
 let state_for_player (game : game) (pid : int) : Comms.state_son =
   let p = view game pid in
@@ -94,14 +98,17 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
     round_over;
     game_over = game.over;
     trump = Card.string_of_suit p.pi_trump false;
-    player_hand = List.map Card.string_of_card (Model.list_of_hand p.pi_current_cards);
+    player_hand =
+      List.map Card.string_of_card (Model.list_of_hand p.pi_current_cards);
     table =
-      List.init 4 (fun uid -> Option.map Card.string_of_card (Model.array_of_table p.pi_table).(uid));
+      List.init 4 (fun uid ->
+          Option.map Card.string_of_card (Model.array_of_table p.pi_table).(uid));
     current_suit =
       Option.map (fun s -> Card.string_of_suit s false) p.pi_current_suit;
     legal_cards = List.map Card.string_of_card (legal_card_list game pid);
     hand_sizes =
-      List.init 4 (fun uid -> List.length (Model.list_of_hand (view game uid).pi_current_cards));
+      List.init 4 (fun uid ->
+          List.length (Model.list_of_hand (view game uid).pi_current_cards));
     names = game.names;
     round_number = p.pi_round_number;
     current_player = p.pi_current_player;
@@ -210,25 +217,25 @@ let tick ~seed srv =
 
 (* ---------- bots ---------- *)
 
-(* A human left mid-game: their seat is played by a classic bot from now on.
-   Ids stay fixed, so nobody else's seat number changes. *)
+(* A human left mid-game: their seat is played by a classic bot from now on. Ids
+   stay fixed, so nobody else's seat number changes. *)
 let leave_seat game pid =
   {
     game with
     bots = pid :: game.bots;
     replaced = pid :: game.replaced;
-    names = List.mapi (fun i n -> if i = pid then bot_name pid else n) game.names;
+    names =
+      List.mapi (fun i n -> if i = pid then "Ghost of " ^ n else n) game.names;
   }
 
 let is_bot_turn game =
-  (not game.over)
-  && game.round_ends_at = None
+  (not game.over) && game.round_ends_at = None
   && List.mem (current_player game) game.bots
 
-(* If it is a bot's turn, asks Bot.next_move for a card and plays it. The
-   call runs in a worker thread, so a blocking delay inside the bot never
-   freezes the HTTP server. The game is re-read afterwards and the move is
-   dropped if anything changed in the meantime. *)
+(* If it is a bot's turn, asks Bot.next_move for a card and plays it. The call
+   runs in a worker thread, so a blocking delay inside the bot never freezes the
+   HTTP server. The game is re-read afterwards and the move is dropped if
+   anything changed in the meantime. *)
 let bot_step (server : server ref) : unit Lwt.t =
   match !server with
   | Playing game when is_bot_turn game -> (
@@ -252,16 +259,18 @@ let bot_step (server : server ref) : unit Lwt.t =
           let ok card =
             try Model.valid_move g.state player card
             with
-            | Exceptions.OutOfOrder | Exceptions.CardNotHeld
+            | Exceptions.OutOfOrder
+            | Exceptions.CardNotHeld
             | Exceptions.IllegalCard
-            -> false
+            ->
+              false
           in
           let card =
             match choice with
             | Some c when ok c -> Some c
             | _ -> (
-                (* the bot failed or chose illegally: play any legal card so
-                   the game can never stall *)
+                (* the bot failed or chose illegally: play any legal card so the
+                   game can never stall *)
                 match legal_card_list g pid with
                 | c :: _ -> Some c
                 | [] -> None)
@@ -279,8 +288,7 @@ let rec ticker ~seed (server : server ref) =
     (fun () ->
       server := tick ~seed !server;
       bot_step server)
-    (fun exn ->
-      Lwt_io.eprintlf "Ticker error: %s" (Printexc.to_string exn))
+    (fun exn -> Lwt_io.eprintlf "Ticker error: %s" (Printexc.to_string exn))
   >>= fun () ->
   Lwt_unix.sleep tick_interval >>= fun () -> ticker ~seed server
 
@@ -344,15 +352,14 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
           | Error _ -> (
               match Comms.bot_mode_son_of_yojson json with
               | Ok _ ->
-                  ( Playing game,
-                    Ok (resp 403 "The game has already started") )
+                  (Playing game, Ok (resp 403 "The game has already started"))
               | Error _ -> (
                   match Comms.join_son_of_yojson json with
                   | Ok _ -> (Playing game, Error "game already started")
                   | Error _ -> (Playing game, Error "unrecognized request")))))
 
-(* A visitor without a seat can look at the lobby (who has joined so far).
-   Once the game has started there is nothing to show, so it is an error. *)
+(* A visitor without a seat can look at the lobby (who has joined so far). Once
+   the game has started there is nothing to show, so it is an error. *)
 let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
   match Comms.peek_son_of_yojson json with
@@ -403,8 +410,12 @@ let status_text = function
 let respond oc ~status ?(content_type = "text/plain; charset=utf-8") body =
   Lwt_io.write oc
     (Printf.sprintf
-       "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n\
-        Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+       "HTTP/1.1 %d %s\r\n\
+        Content-Type: %s\r\n\
+        Content-Length: %d\r\n\
+        Cache-Control: no-store\r\n\
+        Connection: close\r\n\
+        \r\n"
        status (status_text status) content_type (String.length body))
   >>= fun () ->
   Lwt_io.write oc body >>= fun () -> Lwt_io.flush oc
@@ -425,7 +436,9 @@ let read_headers ic =
         match String.index_opt line ':' with
         | None -> go acc (count + 1)
         | Some i ->
-            let k = String.lowercase_ascii (String.trim (String.sub line 0 i)) in
+            let k =
+              String.lowercase_ascii (String.trim (String.sub line 0 i))
+            in
             let v =
               String.trim (String.sub line (i + 1) (String.length line - i - 1))
             in
@@ -454,12 +467,16 @@ let read_exactly ic n =
 
 let contains_dotdot s =
   let n = String.length s in
-  let rec go i = i + 1 < n && ((s.[i] = '.' && s.[i + 1] = '.') || go (i + 1)) in
+  let rec go i =
+    i + 1 < n && ((s.[i] = '.' && s.[i + 1] = '.') || go (i + 1))
+  in
   go 0
 
 let serve_static oc ~static_dir path =
   let rel = if path = "/" then "/index.html" else path in
-  if contains_dotdot rel || String.contains rel '\\' || String.contains rel '\000'
+  if
+    contains_dotdot rel || String.contains rel '\\'
+    || String.contains rel '\000'
   then respond oc ~status:403 "forbidden"
   else
     Lwt.catch
@@ -499,11 +516,14 @@ let route ~static_dir ~seed server ic oc meth target headers =
   in
   match (meth, path) with
   | "POST", "/rpc" -> (
-      match Option.bind (List.assoc_opt "content-length" headers) int_of_string_opt with
+      match
+        Option.bind (List.assoc_opt "content-length" headers) int_of_string_opt
+      with
       | None -> respond oc ~status:400 "missing or bad Content-Length"
       | Some n when n < 0 || n > max_body ->
           respond oc ~status:413 "body too large"
-      | Some n -> read_exactly ic n >>= fun body -> handle_rpc ~seed server oc body)
+      | Some n ->
+          read_exactly ic n >>= fun body -> handle_rpc ~seed server oc body)
   | "GET", _ -> serve_static oc ~static_dir path
   | _ -> respond oc ~status:405 "method not allowed"
 
@@ -529,12 +549,13 @@ let handle_connection ~static_dir ~seed server ic oc =
 let run ?(static_dir = "public") seed =
   (* a client that disconnects mid-reply must not kill the server *)
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
-  let server = ref (Lobby { joined = []; first_join_at = None; smart_bots = true }) in
+  let server =
+    ref (Lobby { joined = []; first_join_at = None; smart_bots = true })
+  in
   Lwt_main.run
     ( Lwt_io.establish_server_with_client_address
         (Unix.ADDR_INET (Unix.inet_addr_any, port))
-        (fun _addr (ic, oc) ->
-          handle_connection ~static_dir ~seed server ic oc)
+        (fun _addr (ic, oc) -> handle_connection ~static_dir ~seed server ic oc)
     >>= fun _server ->
       Lwt_io.printlf "Whist server on http://0.0.0.0:%d, waiting for %d players"
         port num_players
