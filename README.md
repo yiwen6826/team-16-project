@@ -14,12 +14,18 @@ Namitha Devulapalli - nbd29
 Ashley Sherman - ajs675
 
 ## Building & Running
-from within the whist directory:
+
+To run the client, run the following commands from the whist directory:
 
 ```bash
 dune build bin/main.bc.js
 cp _build/default/bin/main.bc.js public/
+```
+Open `http://<target_ip>:8080` in your browser.
+
+To run the server, run the following from the whist directory:
+```bash
 dune exec lib/server/main_server.exe
 ```
+Replace target_ip with the ip of the machine hosting the server.
 
-Open `http://localhost:8080` in your browser.
