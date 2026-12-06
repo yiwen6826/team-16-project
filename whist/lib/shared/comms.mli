@@ -9,7 +9,7 @@ type state_son = {
   current_suit : string option;
   legal_cards : string list; (* subset of player_hand the server will accept *)
   hand_sizes : int list; (* seat-indexed *)
-  names : string list; (* seat-indexed; in the lobby, only seats taken *)
+  names : string list; (* seat-indexed; open lobby seats have an empty name *)
   round_number : int;
   current_player : int;
   team_0_score : int;
@@ -19,6 +19,7 @@ type state_son = {
 [@@deriving yojson]
 
 type leave_son = { leaving : int } [@@deriving yojson]
+type start_son = { starting : int } [@@deriving yojson]
 type join_son = { name : string } [@@deriving yojson]
 type peek_son = { peek : bool } [@@deriving yojson]
 
@@ -30,7 +31,8 @@ type bot_mode_son = {
 [@@deriving yojson]
 
 type req_son = { player_id : int } [@@deriving yojson]
-type get_pid_son = { your_id : int } [@@deriving yojson]
+type get_pid_son = { your_id : int; seat : int } [@@deriving yojson]
+(** The join ID is used in requests. The seat is its position at the table. *)
 type est_ip_son = { my_ip : string } [@@deriving yojson]
 
 type play_card_son = {

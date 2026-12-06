@@ -37,25 +37,30 @@ let fetch_pid name =
     ~of_yojson:Comms.get_pid_son_of_yojson
     { Comms.name }
 
-let fetch_state pid =
+let fetch_state join_id =
   rpc ~to_yojson:Comms.req_son_to_yojson ~of_yojson:Comms.state_son_of_yojson
-    { Comms.player_id = pid }
+    { Comms.player_id = join_id }
 
 let fetch_lobby () =
   rpc ~to_yojson:Comms.peek_son_to_yojson ~of_yojson:Comms.state_son_of_yojson
     { Comms.peek = true }
 
-let leave pid =
+let start_game join_id =
+  rpc ~to_yojson:Comms.start_son_to_yojson
+    ~of_yojson:Comms.play_resp_son_of_yojson
+    { Comms.starting = join_id }
+
+let leave join_id =
   rpc ~to_yojson:Comms.leave_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson
-    { Comms.leaving = pid }
+    { Comms.leaving = join_id }
 
-let set_bot_mode pid smart_bots =
+let set_bot_mode join_id smart_bots =
   rpc ~to_yojson:Comms.bot_mode_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson
-    { Comms.me = pid; smart_bots }
+    { Comms.me = join_id; smart_bots }
 
-let send_move pid card =
+let send_move join_id card =
   rpc ~to_yojson:Comms.play_card_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson
-    { Comms.me = pid; card }
+    { Comms.me = join_id; card }

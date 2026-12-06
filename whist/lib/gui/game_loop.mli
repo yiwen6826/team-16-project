@@ -16,8 +16,11 @@ val set_smart_bots : bool -> unit
 (**[set_smart_bots smart] asks the server to fill empty seats with smart
    ([true]) or classic ([false]) bots. Only works in the lobby.*)
 
+val start_game_now : unit -> unit
+(** [start_game_now ()] asks the server to fill open seats with bots and start. *)
+
 val return_to_lobby : unit -> unit
-(**[return_to_lobby ()] stops polling and returns to the lobby screen. The
-   server seat is not released.*)
+(** [return_to_lobby ()] gives up the player's seat and returns to the join
+    screen once the server confirms. *)
 
 (* val start_new_deal : ?from_lobby:bool -> unit -> unit  (disabled) *)

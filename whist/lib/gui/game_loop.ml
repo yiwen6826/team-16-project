@@ -100,7 +100,7 @@ let apply_snapshot (snap : Comms.state_son) =
 (** [refresh_once ~gen] fetches the state once and re-renders only if
     something changed, so polling does not wipe focus or flicker. *)
 let refresh_once ~gen =
-  let* res = Net.fetch_state state.my_pid in
+  let* res = Net.fetch_state state.join_id in
   if state.gen <> gen then Lwt.return_unit
   else begin
     (match res with
@@ -165,43 +165,61 @@ let rec watch_lobby ~gen =
 let start_lobby_watch () = Lwt.async (fun () -> watch_lobby ~gen:state.gen)
 
 let join () =
-  let name =
-    let t = String.trim state.player_name in
-    if t = "" then "Guest Player" else t
-  in
-  state.error_banner <- None;
-  Lwt.async (fun () ->
-      let* res = Net.fetch_pid name in
-      match res with
-      | Ok { Comms.your_id } ->
-          state.gen <- state.gen + 1;
-          state.my_pid <- your_id;
-          state.joined <- true;
-          state.disconnected <- false;
-          state.snapshot <- None;
-          state.tricks_won <- [| 0; 0; 0; 0 |];
-          state.last_trick <- None;
-          state.last_round_suit <- None;
-          render ();
-          poll ~gen:state.gen
-      | Error msg ->
-          state.error_banner <- Some ("Could not join: " ^ msg);
-          render ();
-          Lwt.return_unit)
-
-(** Tells the server to hand this player's seat to a classic bot, then returns
-    to the lobby screen. The seat cannot be taken back. *)
-let return_to_lobby () =
-  if state.joined then begin
-    let pid = state.my_pid in
+  if not state.joined && not state.seat_request_pending then begin
+    let name = String.trim state.player_name in
+    state.seat_request_pending <- true;
+    state.error_banner <- None;
+    render ();
     Lwt.async (fun () ->
-        let* _ = Net.leave pid in
+        let* res = Net.fetch_pid name in
+        state.seat_request_pending <- false;
+        match res with
+        | Ok { Comms.your_id; seat } ->
+            state.gen <- state.gen + 1;
+            let gen = state.gen in
+            state.my_pid <- seat;
+            state.join_id <- your_id;
+            state.joined <- true;
+            state.disconnected <- false;
+            state.snapshot <- None;
+            state.tricks_won <- [| 0; 0; 0; 0 |];
+            state.last_trick <- None;
+            state.last_round_suit <- None;
+            let* () = refresh_once ~gen in
+            poll ~gen
+        | Error msg ->
+            state.error_banner <- Some ("Could not join: " ^ msg);
+            render ();
+            Lwt.return_unit)
+  end
+
+let request_seat_change request ~failure on_success =
+  if state.joined && not state.seat_request_pending then begin
+    state.seat_request_pending <- true;
+    state.error_banner <- None;
+    let join_id = state.join_id in
+    render ();
+    Lwt.async (fun () ->
+        let* response = request join_id in
+        state.seat_request_pending <- false;
+        (match response with
+        | Ok { Comms.code = 200; _ } -> on_success ()
+        | Ok { Comms.message; _ } | Error message ->
+            state.error_banner <- Some (failure ^ ": " ^ message);
+            render ());
         Lwt.return_unit)
-  end;
+  end
+
+let start_game_now () =
+  if state.phase = Lobby then
+    request_seat_change Net.start_game ~failure:"Could not start the game" render
+
+let show_unseated_lobby () =
   state.gen <- state.gen + 1;
   state.phase <- Lobby;
   state.snapshot <- None;
   state.joined <- false;
+  state.disconnected <- false;
   state.names <- [];
   state.last_trick <- None;
   state.last_trick_open <- false;
@@ -209,12 +227,16 @@ let return_to_lobby () =
   render ();
   start_lobby_watch ()
 
+let return_to_lobby () =
+  request_seat_change Net.leave ~failure:"Could not leave the game"
+    show_unseated_lobby
+
 let play_human_card (card : Card.card) =
   match (state.phase, state.snapshot) with
   | Playing, Some (snap : Comms.state_son) when not snap.Comms.round_over ->
       let gen = state.gen in
       Lwt.async (fun () ->
-          let* res = Net.send_move state.my_pid (Card.string_of_card card) in
+          let* res = Net.send_move state.join_id (Card.string_of_card card) in
           if state.gen <> gen then Lwt.return_unit
           else
             match res with
@@ -234,10 +256,10 @@ let play_human_card (card : Card.card) =
 (** [set_smart_bots smart] asks the server to use smart ([true]) or classic
     ([false]) bots. Only works in the lobby, once seated. *)
 let set_smart_bots (smart : bool) =
-  if state.joined then begin
+  if state.joined && not state.seat_request_pending then begin
     let gen = state.gen in
     Lwt.async (fun () ->
-        let* res = Net.set_bot_mode state.my_pid smart in
+        let* res = Net.set_bot_mode state.join_id smart in
         if state.gen <> gen then Lwt.return_unit
         else
           match res with

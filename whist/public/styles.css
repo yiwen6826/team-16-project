@@ -1367,6 +1367,17 @@ button.playing-card:disabled {
   box-shadow: 0 8px 20px rgba(40, 30, 18, 0.08);
 }
 
+.lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-card button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .lobby-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

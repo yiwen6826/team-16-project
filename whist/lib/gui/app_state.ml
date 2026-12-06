@@ -31,7 +31,9 @@ type app_state = {
   mutable phase : phase;
   mutable snapshot : Comms.state_son option;
   mutable my_pid : int;
+  mutable join_id : int;
   mutable joined : bool;
+  mutable seat_request_pending : bool;
   mutable disconnected : bool;
   mutable player_name : string;
   mutable names : string list;
@@ -54,7 +56,9 @@ let state : app_state =
     phase = Lobby;
     snapshot = None;
     my_pid = 0;
+    join_id = 0;
     joined = false;
+    seat_request_pending = false;
     disconnected = false;
     player_name = "";
     names = [];
