@@ -8,6 +8,10 @@ val join : unit -> unit
 (**[join ()] joins the game under [App_state.state.player_name], then starts
    polling the server.*)
 
+val set_smart_bots : bool -> unit
+(**[set_smart_bots smart] asks the server to fill empty seats with smart
+   ([true]) or classic ([false]) bots. Only works in the lobby.*)
+
 val return_to_lobby : unit -> unit
 (**[return_to_lobby ()] stops polling and returns to the lobby screen. The
    server seat is not released.*)

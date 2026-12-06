@@ -160,6 +160,28 @@ let play_human_card (card : Card.card) =
                 Lwt.return_unit)
   | _ -> ()
 
+(** [set_smart_bots smart] asks the server to use smart ([true]) or classic
+    ([false]) bots. Only works in the lobby, once seated. *)
+let set_smart_bots (smart : bool) =
+  if state.joined then begin
+    let gen = state.gen in
+    Lwt.async (fun () ->
+        let* res = Net.set_bot_mode state.my_pid smart in
+        if state.gen <> gen then Lwt.return_unit
+        else
+          match res with
+          | Ok { Comms.code = 200; _ } -> refresh_once ~gen
+          | Ok { Comms.message; _ } ->
+              state.error_banner <- Some message;
+              render ();
+              Lwt.return_unit
+          | Error msg ->
+              state.error_banner <-
+                Some ("Could not change bot strategy: " ^ msg);
+              render ();
+              Lwt.return_unit)
+  end
+
 (* NEW DEAL / PLAY AGAIN (disabled): the server would need a restart message.
    BOTS (disabled): the old local game below ran the whole game in the
    browser, including [advance_after_play], [run_bot_turns] and

@@ -4,7 +4,8 @@
    Not supported on purpose: keep-alive, chunked bodies, TLS.
 
    If the lobby is not full [lobby_timeout] seconds after the first player
-   joins, the empty seats are played by Bot.next_move. *)
+   joins, the empty seats are played by bots. The lobby's "smart bots" setting
+   picks Bot.smart_move (true, the default) or Bot.next_move (false). *)
 open Lwt.Infix
 open Whist
 
@@ -21,6 +22,7 @@ type game = {
   state : Model.state;
   names : string list; (* seat-indexed, bots included *)
   bots : int list; (* seats played by the server *)
+  smart_bots : bool; (* true: Bot.smart_move, false: Bot.next_move *)
   moves_in_round : int;
   rounds_done : int;
   round_ends_at : float option;
@@ -31,17 +33,19 @@ type game = {
 type lobby = {
   joined : string list; (* seated humans, in seat order *)
   first_join_at : float option;
+  smart_bots : bool; (* chosen in the lobby by any seated player *)
 }
 
 type server =
   | Lobby of lobby
   | Playing of game
 
-let new_game ~seed ~bots names =
+let new_game ~seed ~bots ~smart_bots names =
   {
     state = Model.init (Random.State.make [| seed |]);
     names;
     bots;
+    smart_bots;
     moves_in_round = 0;
     rounds_done = 0;
     round_ends_at = None;
@@ -53,10 +57,10 @@ let bot_name seat =
   else Printf.sprintf "Bot %d" (seat + 1)
 
 (* Seats [humans .. num_players-1] become bots. *)
-let fill_with_bots ~seed joined =
+let fill_with_bots ~seed ~smart_bots joined =
   let humans = List.length joined in
   let bots = List.init (num_players - humans) (fun i -> humans + i) in
-  new_game ~seed ~bots (joined @ List.map bot_name bots)
+  new_game ~seed ~bots ~smart_bots (joined @ List.map bot_name bots)
 
 let valid_pid pid = pid >= 0 && pid < num_players
 let resp code message = Comms.play_resp_son_to_yojson { Comms.code; message }
@@ -70,7 +74,7 @@ let legal_card_list game pid =
   if game.over || game.round_ends_at <> None then []
   else
     let player = Model.get_player_by_id game.state pid in
-    Whist.Model.list_of_hand (view game pid).pi_current_cards
+    Model.list_of_hand (view game pid).pi_current_cards
     |> List.filter (fun card ->
            try Model.valid_move game.state player card
            with
@@ -83,17 +87,18 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
   let round_over = game.round_ends_at <> None || game.over in
   {
     Comms.game_started = true;
+    smart_bots = game.smart_bots;
     round_over;
     game_over = game.over;
     trump = Card.string_of_suit p.pi_trump false;
-    player_hand = List.map Card.string_of_card (Whist.Model.list_of_hand p.pi_current_cards);
+    player_hand = List.map Card.string_of_card (Model.list_of_hand p.pi_current_cards);
     table =
-      List.init 4 (fun uid -> Option.map Card.string_of_card (Whist.Model.array_of_table p.pi_table).(uid));
+      List.init 4 (fun uid -> Option.map Card.string_of_card (Model.array_of_table p.pi_table).(uid));
     current_suit =
       Option.map (fun s -> Card.string_of_suit s false) p.pi_current_suit;
     legal_cards = List.map Card.string_of_card (legal_card_list game pid);
     hand_sizes =
-      List.init 4 (fun uid -> List.length (Whist.Model.list_of_hand (view game uid).pi_current_cards));
+      List.init 4 (fun uid -> List.length (Model.list_of_hand (view game uid).pi_current_cards));
     names = game.names;
     round_number = p.pi_round_number;
     current_player = p.pi_current_player;
@@ -103,9 +108,10 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
       (if round_over then Model.get_round_winner game.state else -1);
   }
 
-let lobby_state names : Comms.state_son =
+let lobby_state ~smart_bots names : Comms.state_son =
   {
     Comms.game_started = false;
+    smart_bots;
     round_over = false;
     game_over = false;
     trump = "";
@@ -182,12 +188,14 @@ let expire_round game =
 
 let expire_lobby ~seed srv =
   match srv with
-  | Lobby { joined; first_join_at = Some t }
+  | Lobby { joined; first_join_at = Some t; smart_bots }
     when Unix.gettimeofday () -. t >= lobby_timeout ->
       print_endline
-        (Printf.sprintf "Lobby timed out with %d player(s); filling with bots."
-           (List.length joined));
-      Playing (fill_with_bots ~seed joined)
+        (Printf.sprintf
+           "Lobby timed out with %d player(s); filling with %s bots."
+           (List.length joined)
+           (if smart_bots then "smart" else "classic"));
+      Playing (fill_with_bots ~seed ~smart_bots joined)
   | _ -> srv
 
 (* Applies whichever timer is due. Cheap and synchronous; called on every
@@ -214,8 +222,9 @@ let bot_step (server : server ref) : unit Lwt.t =
       let pid = current_player game in
       let stamp = (game.rounds_done, game.moves_in_round) in
       let info = view game pid in
+      let choose = if game.smart_bots then Bot.smart_move else Bot.next_move in
       Lwt.catch
-        (fun () -> Lwt_preemptive.detach Bot.next_move info >|= Option.some)
+        (fun () -> Lwt_preemptive.detach choose info >|= Option.some)
         (fun exn ->
           Lwt_io.eprintlf "Bot %d failed: %s" pid (Printexc.to_string exn)
           >|= fun () -> None)
@@ -278,20 +287,31 @@ let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
           in
           let srv =
             if List.length joined = num_players then
-              Playing (new_game ~seed ~bots:[] joined)
-            else Lobby { joined; first_join_at }
+              Playing
+                (new_game ~seed ~bots:[] ~smart_bots:lobby.smart_bots joined)
+            else Lobby { lobby with joined; first_join_at }
           in
           (srv, Ok (Comms.get_pid_son_to_yojson { Comms.your_id = pid }))
       | Error _ -> (
           match Comms.req_son_of_yojson json with
           | Ok { Comms.player_id }
             when player_id >= 0 && player_id < List.length lobby.joined ->
-              (srv, Ok (Comms.state_son_to_yojson (lobby_state lobby.joined)))
+              ( srv,
+                Ok
+                  (Comms.state_son_to_yojson
+                     (lobby_state ~smart_bots:lobby.smart_bots lobby.joined)) )
           | Ok _ -> (srv, Error "unassigned player id")
           | Error _ -> (
-              match Comms.play_card_son_of_yojson json with
-              | Ok _ -> (srv, Ok (resp 403 "The game has not started"))
-              | Error _ -> (srv, Error "unrecognized request"))))
+              match Comms.bot_mode_son_of_yojson json with
+              | Ok { Comms.me; smart_bots } ->
+                  if me >= 0 && me < List.length lobby.joined then
+                    ( Lobby { lobby with smart_bots },
+                      Ok (resp 200 "Bot strategy updated") )
+                  else (srv, Ok (resp 401 "Unknown player id"))
+              | Error _ -> (
+                  match Comms.play_card_son_of_yojson json with
+                  | Ok _ -> (srv, Ok (resp 403 "The game has not started"))
+                  | Error _ -> (srv, Error "unrecognized request")))))
   | Playing game -> (
       match Comms.play_card_son_of_yojson json with
       | Ok m ->
@@ -308,9 +328,14 @@ let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
               )
           | Ok _ -> (Playing game, Error "unknown player id")
           | Error _ -> (
-              match Comms.join_son_of_yojson json with
-              | Ok _ -> (Playing game, Error "game already started")
-              | Error _ -> (Playing game, Error "unrecognized request"))))
+              match Comms.bot_mode_son_of_yojson json with
+              | Ok _ ->
+                  ( Playing game,
+                    Ok (resp 403 "The game has already started") )
+              | Error _ -> (
+                  match Comms.join_son_of_yojson json with
+                  | Ok _ -> (Playing game, Error "game already started")
+                  | Error _ -> (Playing game, Error "unrecognized request")))))
 
 (* ---------- HTTP ---------- *)
 
@@ -456,7 +481,7 @@ let handle_connection ~static_dir ~seed server ic oc =
 let run ?(static_dir = "public") seed =
   (* a client that disconnects mid-reply must not kill the server *)
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
-  let server = ref (Lobby { joined = []; first_join_at = None }) in
+  let server = ref (Lobby { joined = []; first_join_at = None; smart_bots = true }) in
   Lwt_main.run
     ( Lwt_io.establish_server_with_client_address
         (Unix.ADDR_INET (Unix.inet_addr_any, port))

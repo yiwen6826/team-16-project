@@ -41,6 +41,11 @@ let fetch_state pid =
   rpc ~to_yojson:Comms.req_son_to_yojson ~of_yojson:Comms.state_son_of_yojson
     { Comms.player_id = pid }
 
+let set_bot_mode pid smart_bots =
+  rpc ~to_yojson:Comms.bot_mode_son_to_yojson
+    ~of_yojson:Comms.play_resp_son_of_yojson
+    { Comms.me = pid; smart_bots }
+
 let send_move pid card =
   rpc ~to_yojson:Comms.play_card_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson
