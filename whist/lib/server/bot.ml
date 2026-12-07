@@ -397,6 +397,185 @@ let slightly_smarter_move
           else lowest (shortest non_empty)
 
 (** [counting_move mem info] is the card the card-counting bot plays, using its
+    memory [mem] of the cards played in earlier tricks. It follows the same
+    strategy as [slightly_smarter_move], with four changes that use the
+    {i unseen} cards: those not in [mem], not in its hand and not on the table,
+    which only the other players can hold. A {i sure winner} is a card that no
+    unseen card of the same suit outranks.
+    - When leading, if its highest trump is a sure winner, other players may
+      still hold trumps, and it holds at least as many trumps as the other
+      players could, it leads that trump to draw out their trumps.
+    - Otherwise, when leading, it plays its lowest non-trump sure winner if it
+      has one, before falling back to [slightly_smarter_move]'s leading rules.
+    - When its partner is winning the trick but the partner's card is not a sure
+      winner and an opponent still has to play, it plays its lowest card of the
+      led suit that is a sure winner and beats the current winning card, if it
+      has one, so the team keeps the trick. Otherwise it plays its lowest card
+      of the led suit, as before.
+    - When it cannot follow suit and does not trump, it discards the lowest card
+      of its shortest non-trump suit among cards that are not sure winners, and
+      only discards a sure winner if it holds nothing else outside trump.
+
+    A sure winner can still be beaten by a trump from a player who has no cards
+    of its suit. The partner of the bot is the player with id
+    [(info.pi_my_uid + 2) mod 4]. Ranks are ordered 2 < 3 < ... < 10 < Jack <
+    Queen < King < Ace, and ties may be broken either way. Requires:
+    [info.pi_current_cards] is non-empty, [mem] holds only cards from finished
+    tricks of the current game, and if [info.pi_current_suit] is [Some s],
+    [info.pi_table] holds at least one card of suit [s]. Raises: [Failure] if
+    [info.pi_current_cards] is empty. *)
+let unseen mem (hand : Whist.Card.card list) (table : Whist.Model.table) =
+  let on_table =
+    List.filter_map Fun.id (Array.to_list (Whist.Model.array_of_table table))
+  in
+  List.filter
+    (fun card ->
+      (not (List.mem card mem.played))
+      && (not (List.mem card hand))
+      && not (List.mem card on_table))
+    (Array.to_list Whist.Card.full_deck)
+
+(** [sure_winner unseen card] is [true] if no card in [unseen] has the same suit
+    as [card] and a higher rank, so no other player can beat [card] within its
+    suit. *)
+let sure_winner unseen (card : Whist.Card.card) =
+  not
+    (List.exists
+       (fun (u : Whist.Card.card) ->
+         u.suit = card.suit && rank_value u.rank > rank_value card.rank)
+       unseen)
+
+(** [trumps_out unseen trump] is the number of trumps in [unseen], meaning the
+    trumps other players could still hold. *)
+let trumps_out unseen trump =
+  List.length (List.filter (fun (u : Whist.Card.card) -> u.suit = trump) unseen)
+
+(** [counting_move mem info] is the card the card-counting bot plays, using its
     memory [mem] of earlier tricks. Placeholder: currently plays the same card
     as [slightly_smarter_move]. *)
-let counting_move (_mem : memory) info = slightly_smarter_move info
+let counting_move (mem : memory)
+    {
+      Whist.Model.pi_current_suit = current_suit;
+      pi_trump = trump;
+      pi_current_cards = hand;
+      pi_table = table;
+      pi_my_uid = my_uid;
+      _;
+    } =
+  Unix.sleep 1;
+  let open Whist in
+  let current_cards = Model.list_of_hand hand in
+  let uns = unseen mem current_cards table in
+  match current_suit with
+  | None -> (
+      let trumps =
+        List.filter (fun (card : Card.card) -> card.suit = trump) current_cards
+      in
+      if
+        trumps <> []
+        && sure_winner uns (highest trumps)
+        && trumps_out uns trump > 0
+        && trumps_out uns trump <= List.length trumps
+      then highest trumps
+      else
+        let non_trump_cards =
+          List.filter
+            (fun (card : Card.card) -> card.suit <> trump)
+            current_cards
+        in
+        let sure_non_trump = List.filter (sure_winner uns) non_trump_cards in
+        if sure_non_trump <> [] then lowest sure_non_trump
+        else
+          let aces =
+            List.filter
+              (fun (card : Card.card) -> card.rank = Ace)
+              non_trump_cards
+          in
+          match aces with
+          | first :: _ -> first
+          | [] -> (
+              let non_trump_suits =
+                List.filter
+                  (fun (suit : Card.suit) -> suit <> trump)
+                  ([ Hearts; Spades; Diamonds; Clubs ] : Card.suit list)
+              in
+              let suit_hands =
+                List.map
+                  (fun suit ->
+                    List.filter
+                      (fun (card : Card.card) -> card.suit = suit)
+                      current_cards)
+                  non_trump_suits
+              in
+              let non_empty = List.filter (fun hand -> hand <> []) suit_hands in
+              let length_of_one =
+                List.filter (fun hand -> List.length hand = 1) non_empty
+              in
+              if trumps <> [] && length_of_one <> [] then
+                lowest (List.concat length_of_one)
+              else
+                match non_empty with
+                | [] -> highest current_cards
+                | _ -> highest (longest non_empty)))
+  | Some v ->
+      let played =
+        List.filter_map Fun.id (Array.to_list (Model.array_of_table table))
+      in
+      let winner = current_winner trump v played in
+      let partner_wins = partner_winning my_uid table winner in
+      let opp_after = opponent_following my_uid table in
+      let led_suit_cards =
+        List.filter (fun (c : Card.card) -> c.suit = v) current_cards
+      in
+      if led_suit_cards <> [] then
+        if partner_wins then
+          let backups =
+            List.filter
+              (fun (c : Card.card) -> beats trump c winner && sure_winner uns c)
+              led_suit_cards
+          in
+          if (not (sure_winner uns winner)) && opp_after && backups <> [] then
+            lowest backups
+          else lowest led_suit_cards
+        else
+          let beats_winner =
+            List.filter
+              (fun (c : Card.card) -> beats trump c winner)
+              led_suit_cards
+          in
+          if beats_winner <> [] then
+            if opp_after then highest beats_winner else lowest beats_winner
+          else lowest led_suit_cards
+      else
+        let beats_winner_trumps =
+          List.filter
+            (fun (c : Card.card) -> c.suit = trump && beats trump c winner)
+            current_cards
+        in
+        if (not partner_wins) && beats_winner_trumps <> [] then
+          lowest beats_winner_trumps
+        else
+          let non_trump_suits =
+            List.filter
+              (fun (suit : Card.suit) -> suit <> trump)
+              ([ Hearts; Spades; Diamonds; Clubs ] : Card.suit list)
+          in
+          let suit_hands =
+            List.map
+              (fun suit ->
+                List.filter
+                  (fun (card : Card.card) -> card.suit = suit)
+                  current_cards)
+              non_trump_suits
+          in
+          let non_empty = List.filter (fun hand -> hand <> []) suit_hands in
+          let no_sure =
+            List.filter
+              (fun hand -> hand <> [])
+              (List.map
+                 (List.filter (fun c -> not (sure_winner uns c)))
+                 non_empty)
+          in
+          if non_empty = [] then lowest current_cards
+          else if no_sure <> [] then lowest (shortest no_sure)
+          else lowest (shortest non_empty)

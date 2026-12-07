@@ -89,5 +89,30 @@ val slightly_smarter_move : Whist.Model.player_information -> Whist.Card.card
 
 val counting_move : memory -> Whist.Model.player_information -> Whist.Card.card
 (** [counting_move mem info] is the card the card-counting bot plays, using its
-    memory [mem] of earlier tricks. Placeholder: currently plays the same card
-    as [slightly_smarter_move]. *)
+    memory [mem] of the cards played in earlier tricks. It follows the same
+    strategy as [slightly_smarter_move], with four changes that use the
+    {i unseen} cards: those not in [mem], not in its hand and not on the table,
+    which only the other players can hold. A {i sure winner} is a card that no
+    unseen card of the same suit outranks.
+    - When leading, if its highest trump is a sure winner, other players may
+      still hold trumps, and it holds at least as many trumps as the other
+      players could, it leads that trump to draw out their trumps.
+    - Otherwise, when leading, it plays its lowest non-trump sure winner if it
+      has one, before falling back to [slightly_smarter_move]'s leading rules.
+    - When its partner is winning the trick but the partner's card is not a sure
+      winner and an opponent still has to play, it plays its lowest card of the
+      led suit that is a sure winner and beats the current winning card, if it
+      has one, so the team keeps the trick. Otherwise it plays its lowest card
+      of the led suit, as before.
+    - When it cannot follow suit and does not trump, it discards the lowest card
+      of its shortest non-trump suit among cards that are not sure winners, and
+      only discards a sure winner if it holds nothing else outside trump.
+
+    A sure winner can still be beaten by a trump from a player who has no cards
+    of its suit. The partner of the bot is the player with id
+    [(info.pi_my_uid + 2) mod 4]. Ranks are ordered 2 < 3 < ... < 10 < Jack <
+    Queen < King < Ace, and ties may be broken either way. Requires:
+    [info.pi_current_cards] is non-empty, [mem] holds only cards from finished
+    tricks of the current game, and if [info.pi_current_suit] is [Some s],
+    [info.pi_table] holds at least one card of suit [s]. Raises: [Failure] if
+    [info.pi_current_cards] is empty. *)
