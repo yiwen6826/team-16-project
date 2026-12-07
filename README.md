@@ -15,13 +15,17 @@ Ashley Sherman - ajs675
 
 ## Building & Running
 
-To run the client, run the following commands from the whist directory:
+If you have never run the project before, you may need to install some packages. 
+Run
+```opam install lwt yojson js_of_ocaml js_of_ocaml-lwt unix lwt.unix```
+
+To run the client, run `build_client.sh` script:
 
 ```bash
-dune build bin/main.bc.js
-cp _build/default/bin/main.bc.js public/
+cd whist
+bash build_client.sh
 ```
-Open `http://<target_ip>:8080` in your browser.
+Open `http://<target_ip>:8080` in your browser. After building the first time, you do not need to rebuild to run the client.
 
 To run the server, run the following from the whist directory:
 ```bash
