@@ -126,8 +126,9 @@ let new_game ~seed ~bots ~smart_bots names =
   }
 
 let bot_name seat =
-  rank_arr.(Random.int (Array.length rank_arr))
-  ^ name_arr.(Random.int (Array.length name_arr))
+  Printf.sprintf "%s %s"
+    rank_arr.(Random.int (Array.length rank_arr))
+    name_arr.(Random.int (Array.length name_arr))
 
 (* Seats [humans .. num_players-1] become bots. *)
 let fill_with_bots ~seed ~smart_bots joined =
