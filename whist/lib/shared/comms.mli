@@ -1,6 +1,6 @@
 type state_son = {
   game_started : bool;
-  smart_bots : bool; (* lobby setting: Bot.smart_move vs Bot.next_move *)
+  bot_mode : int; (* lobby setting: Bot.next_move vs Bot.smart_move vs Bot.counting_move*)
   round_over : bool; (* 4th card played, end_round done, table not reset *)
   game_over : bool;
   trump : string;
@@ -26,7 +26,7 @@ type peek_son = { peek : bool } [@@deriving yojson]
 (* Sent by a seated player to pick the bot strategy while in the lobby. *)
 type bot_mode_son = {
   me : int;
-  smart_bots : bool;
+  bot_mode : int;
 }
 [@@deriving yojson]
 

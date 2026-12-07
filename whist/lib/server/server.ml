@@ -20,15 +20,18 @@ let bot_names =
 
 (* ---------- game state ---------- *)
 
-type lobby_player = { join_id : int; name : string }
+type lobby_player = {
+  join_id : int;
+  name : string;
+}
 
 type game = {
   state : Model.state;
   seats : lobby_player option array;
   names : string list; (* seat-indexed, bots included *)
   bots : int list; (* seats played by the server *)
-  smart_bots : bool;
-  (* true: Bot.counting_move, false: Bot.next_move *)
+  bot_mode : int;
+  (* 0: Bot.next_move, 1: Bot.smart_move, 2: Bot.counting_move *)
   replaced : int list;
       (* seats humans left mid-game; always played by classic bots *)
   moves_in_round : int;
@@ -43,20 +46,20 @@ type lobby = {
   seats : lobby_player option array;
   next_join_id : int; (* Reusing a seat never reuses its previous join ID. *)
   first_join_at : float option;
-  smart_bots : bool; (* chosen in the lobby by any seated player *)
+  bot_mode : int; (* chosen in the lobby by any seated player *)
 }
 
 type server =
   | Lobby of lobby
   | Playing of game
 
-let new_game ~seed ~seats ~bots ~smart_bots names =
+let new_game ~seed ~seats ~bots ~bot_mode names =
   {
     state = Model.init (Random.State.make [| seed |]);
     seats;
     names;
     bots;
-    smart_bots;
+    bot_mode;
     replaced = [];
     moves_in_round = 0;
     rounds_done = 0;
@@ -72,7 +75,9 @@ let bot_name seat =
 let start_game ~seed (lobby : lobby) =
   let names =
     Array.mapi
-      (fun seat -> function Some player -> player.name | None -> bot_name seat)
+      (fun seat -> function
+        | Some player -> player.name
+        | None -> bot_name seat)
       lobby.seats
     |> Array.to_list
   in
@@ -81,11 +86,13 @@ let start_game ~seed (lobby : lobby) =
     |> List.filter (fun seat -> Option.is_none lobby.seats.(seat))
   in
   Playing
-    (new_game ~seed ~seats:lobby.seats ~bots ~smart_bots:lobby.smart_bots names)
+    (new_game ~seed ~seats:lobby.seats ~bots ~bot_mode:lobby.bot_mode names)
 
 let seat_of_join_id seats join_id =
   Array.find_index
-    (function Some player -> player.join_id = join_id | None -> false)
+    (function
+      | Some player -> player.join_id = join_id
+      | None -> false)
     seats
 
 let set_seat seats seat player =
@@ -119,7 +126,7 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
   let round_over = game.round_ends_at <> None || game.over in
   {
     Comms.game_started = true;
-    smart_bots = game.smart_bots;
+    bot_mode = game.bot_mode;
     round_over;
     game_over = game.over;
     trump = Card.string_of_suit p.pi_trump false;
@@ -146,7 +153,7 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
 let lobby_state (lobby : lobby) : Comms.state_son =
   {
     Comms.game_started = false;
-    smart_bots = lobby.smart_bots;
+    bot_mode = lobby.bot_mode;
     round_over = false;
     game_over = false;
     trump = "";
@@ -157,7 +164,9 @@ let lobby_state (lobby : lobby) : Comms.state_son =
     hand_sizes = [ 0; 0; 0; 0 ];
     names =
       Array.to_list lobby.seats
-      |> List.map (function Some player -> player.name | None -> "");
+      |> List.map (function
+        | Some player -> player.name
+        | None -> "");
     round_number = 0;
     current_player = -1;
     team_0_score = 0;
@@ -235,9 +244,10 @@ let expire_lobby ~seed srv =
   | Lobby ({ first_join_at = Some t; _ } as lobby)
     when Unix.gettimeofday () -. t >= lobby_timeout ->
       print_endline
-        (Printf.sprintf
-           "Lobby timed out; filling open seats with %s bots."
-           (if lobby.smart_bots then "smart" else "classic"));
+        (Printf.sprintf "Lobby timed out; filling open seats with %s bots."
+           (if lobby.bot_mode = 0 then "classic"
+            else if lobby.bot_mode = 1 then "smart"
+            else "counting"));
       start_game ~seed lobby
   | _ -> srv
 
@@ -277,9 +287,11 @@ let bot_step (server : server ref) : unit Lwt.t =
       let pid = current_player game in
       let stamp = (game.rounds_done, game.moves_in_round) in
       let info = view game pid in
-      let smart = game.smart_bots && not (List.mem pid game.replaced) in
+      let bot_mode = if List.mem pid game.replaced then 0 else game.bot_mode in
       let choose =
-        if smart then Bot.counting_move game.memories.(pid) else Bot.next_move
+        if bot_mode = 0 then Bot.next_move
+        else if bot_mode = 1 then Bot.smart_move
+        else Bot.counting_move game.memories.(pid)
       in
       Lwt.catch
         (fun () -> Lwt_preemptive.detach choose info >|= Option.some)
@@ -353,10 +365,12 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
                 { lobby with seats; first_join_at; next_join_id = join_id + 1 }
               in
               let srv =
-                if Array.for_all Option.is_some seats then start_game ~seed lobby
+                if Array.for_all Option.is_some seats then
+                  start_game ~seed lobby
                 else Lobby lobby
               in
-              (srv, Ok (Comms.get_pid_son_to_yojson { your_id = join_id; seat })))
+              (srv, Ok (Comms.get_pid_son_to_yojson { your_id = join_id; seat }))
+          )
       | Error _ -> (
           match Comms.req_son_of_yojson json with
           | Ok { Comms.player_id }
@@ -365,9 +379,9 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
           | Ok _ -> (srv, Error "unassigned player id")
           | Error _ -> (
               match Comms.bot_mode_son_of_yojson json with
-              | Ok { Comms.me; smart_bots } ->
+              | Ok { Comms.me; bot_mode } ->
                   if Option.is_some (seat_of_join_id lobby.seats me) then
-                    ( Lobby { lobby with smart_bots },
+                    ( Lobby { lobby with bot_mode },
                       Ok (resp 200 "Bot strategy updated") )
                   else (srv, Ok (resp 401 "Unknown player id"))
               | Error _ -> (
@@ -389,7 +403,8 @@ let handle_message ~seed (srv : server) (json : Yojson.Safe.t) :
               match seat_of_join_id game.seats player_id with
               | Some seat ->
                   ( Playing game,
-                    Ok (Comms.state_son_to_yojson (state_for_player game seat)) )
+                    Ok (Comms.state_son_to_yojson (state_for_player game seat))
+                  )
               | None -> (Playing game, Error "unknown player id"))
           | Error _ -> (
               match Comms.bot_mode_son_of_yojson json with
@@ -419,7 +434,8 @@ let handle_leave srv join_id =
             if Array.for_all Option.is_none seats then None
             else lobby.first_join_at
           in
-          (Lobby { lobby with seats; first_join_at }, Ok (resp 200 "Seat released")))
+          ( Lobby { lobby with seats; first_join_at },
+            Ok (resp 200 "Seat released") ))
   | Playing game -> (
       match seat_of_join_id game.seats join_id with
       | None -> (srv, Ok (resp 200 "Seat already released"))
@@ -427,7 +443,8 @@ let handle_leave srv join_id =
       | Some seat ->
           print_endline
             (Printf.sprintf "Seat %d left; a classic bot takes over." seat);
-          (Playing (leave_seat game seat), Ok (resp 200 "Seat handed to a bot")))
+          (Playing (leave_seat game seat), Ok (resp 200 "Seat handed to a bot"))
+      )
 
 let handle_json ~seed (srv : server) (json : Yojson.Safe.t) :
     server * (Yojson.Safe.t, string) result =
@@ -609,7 +626,7 @@ let run ?(static_dir = "public") seed =
            seats = Array.make num_players None;
            next_join_id = 0;
            first_join_at = None;
-           smart_bots = true;
+           bot_mode = 0;
          })
   in
   Lwt_main.run

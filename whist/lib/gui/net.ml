@@ -18,7 +18,8 @@ let post (body : string) : (string, string) result Lwt.t =
             Js.Opt.case req##.responseText (fun () -> "") Js.to_string
           in
           if req##.status = 200 then Lwt.wakeup w (Ok text)
-          else if req##.status = 0 then Lwt.wakeup w (Error "server unreachable")
+          else if req##.status = 0 then
+            Lwt.wakeup w (Error "server unreachable")
           else Lwt.wakeup w (Error text)
         end);
   req##send (Js.some (Js.string body));
@@ -33,8 +34,7 @@ let rpc ~to_yojson ~of_yojson msg =
       with Yojson.Json_error m -> Error ("bad json: " ^ m))
 
 let fetch_pid name =
-  rpc ~to_yojson:Comms.join_son_to_yojson
-    ~of_yojson:Comms.get_pid_son_of_yojson
+  rpc ~to_yojson:Comms.join_son_to_yojson ~of_yojson:Comms.get_pid_son_of_yojson
     { Comms.name }
 
 let fetch_state join_id =
@@ -55,10 +55,10 @@ let leave join_id =
     ~of_yojson:Comms.play_resp_son_of_yojson
     { Comms.leaving = join_id }
 
-let set_bot_mode join_id smart_bots =
+let set_bot_mode join_id bot_mode =
   rpc ~to_yojson:Comms.bot_mode_son_to_yojson
     ~of_yojson:Comms.play_resp_son_of_yojson
-    { Comms.me = join_id; smart_bots }
+    { Comms.me = join_id; bot_mode }
 
 let send_move join_id card =
   rpc ~to_yojson:Comms.play_card_son_to_yojson
