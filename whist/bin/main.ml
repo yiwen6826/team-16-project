@@ -10,19 +10,22 @@ open Table_view
 open Lobby_view
 open Modals
 
-(* The lobby redraws whenever someone joins. Remember where the caret was in
-   the name box and put it back, so typing is not interrupted. *)
+(* The lobby redraws whenever someone joins. Remember where the caret was in the
+   name box and put it back, so typing is not interrupted. *)
 let capture_name_focus () =
   match Dom_html.getElementById_opt "player-name-input" with
   | None -> None
   | Some el ->
       let focused =
-        Js.Opt.case Dom_html.document##.activeElement (fun () -> false)
+        Js.Opt.case
+          Dom_html.document##.activeElement
+          (fun () -> false)
           (fun a -> a == el)
       in
       if not focused then None
       else
-        Js.Opt.case (Dom_html.CoerceTo.input el)
+        Js.Opt.case
+          (Dom_html.CoerceTo.input el)
           (fun () -> None)
           (fun input -> Some (input##.selectionStart, input##.selectionEnd))
 
@@ -57,7 +60,11 @@ let render_app () =
         | None -> Card.Spades
       in
       let modals =
-        [ render_rules_modal (); render_last_trick_modal trump_for_modal ]
+        [
+          render_rules_modal ();
+          render_last_trick_modal trump_for_modal;
+          render_confirm_exit_modal ();
+        ]
         |> List.filter_map Fun.id
       in
       let main_shell =
@@ -83,9 +90,13 @@ let lobby_keyboard_shortcuts () =
         let key = Js.Optdef.case ev##.key (fun () -> "") Js.to_string in
         match String.lowercase_ascii key with
         | "escape" ->
-            if state.rules_open || state.last_trick_open then begin
+            if
+              state.rules_open || state.last_trick_open
+              || state.confirm_exit_open
+            then begin
               state.rules_open <- false;
               state.last_trick_open <- false;
+              state.confirm_exit_open <- false;
               render ()
             end;
             Js._true

@@ -2,6 +2,7 @@ open Js_of_ocaml
 open Dom_helpers
 open App_state
 open Cards_view
+open Game_loop
 
 let render_rules_modal () =
   if not state.rules_open then None
@@ -217,3 +218,75 @@ let render_last_trick_modal trump_suit =
       Dom.appendChild backdrop panel;
       Some (backdrop :> Dom.node Js.t)
   | _ -> None
+
+let render_confirm_exit_modal () =
+  if not state.confirm_exit_open then None
+  else
+    let close () =
+      state.confirm_exit_open <- false;
+      render ()
+    in
+    let backdrop = doc##createElement (Js.string "div") in
+    backdrop##.className := Js.string "modal-backdrop";
+    backdrop##setAttribute (Js.string "role") (Js.string "dialog");
+    backdrop##setAttribute (Js.string "aria-modal") (Js.string "true");
+    backdrop##setAttribute
+      (Js.string "aria-labelledby")
+      (Js.string "rules-modal-title");
+    backdrop##.onclick :=
+      Dom_html.handler (fun _ ->
+          close ();
+          Js._true);
+
+    let panel = doc##createElement (Js.string "div") in
+    panel##.className := Js.string "modal-panel";
+    panel##.onclick :=
+      Dom_html.handler (fun ev ->
+          Dom_html.stopPropagation ev;
+          Js._true);
+
+    let close_btn =
+      make_button ~cls:"modal-close"
+        ~attrs:[ ("aria-label", "Close Exit") ]
+        ~on_click:close
+        [ icon_close () ]
+    in
+    let header =
+      el "div" ~cls:"modal-header"
+        [
+          el "div"
+            [
+              el "p" ~cls:"modal-kicker"
+                [
+                  text
+                    "Are you sure you want to\n                 leave the game?";
+                ];
+              el "p" ~cls:"modal-kicker"
+                [
+                  text
+                    "You will\n\
+                    \                 be replaced by a classic bot who \
+                     inherits your  hand.";
+                ];
+            ];
+          (close_btn :> Dom.node Js.t);
+        ]
+    in
+    let body =
+      el "div" ~cls:"modal-body"
+        [
+          (make_button ~cls:"btn-primary-gold" ~on_click:close
+             [ text "Return to Table" ]
+            :> Dom.node Js.t);
+          (make_button ~cls:"btn-primary-gold"
+             ~on_click:(fun () ->
+               close ();
+               return_to_lobby ())
+             [ text "Leave Game" ]
+            :> Dom.node Js.t);
+        ]
+    in
+    Dom.appendChild panel header;
+    Dom.appendChild panel body;
+    Dom.appendChild backdrop panel;
+    Some (backdrop :> Dom.node Js.t)
