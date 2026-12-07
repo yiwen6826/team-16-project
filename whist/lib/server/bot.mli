@@ -52,7 +52,7 @@ val smart_move : Whist.Model.player_information -> Whist.Card.card
     of suit [s]. Raises: [Failure] if [info.pi_current_cards] is empty. *)
 
 val slightly_smarter_move : Whist.Model.player_information -> Whist.Card.card
-(** [slightly_smarter_move info] is the card the strongest bot plays given the
+(** [slightly_smarter_move info] is the card a stronger bot plays given the
     game state [info]. It follows the same strategy as [smart_move], with three
     changes:
     - When leading, if it has no non-trump Ace but holds at least one trump and

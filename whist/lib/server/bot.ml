@@ -396,6 +396,35 @@ let slightly_smarter_move
           if non_empty = [] then lowest current_cards
           else lowest (shortest non_empty)
 
+(** [unseen mem hand table] is every card that could still be in another
+    player's hand: the full deck minus the cards in [mem] (earlier tricks), the
+    cards in [hand], and the cards on [table]. *)
+let unseen mem (hand : Whist.Card.card list) (table : Whist.Model.table) =
+  let on_table =
+    List.filter_map Fun.id (Array.to_list (Whist.Model.array_of_table table))
+  in
+  List.filter
+    (fun card ->
+      (not (List.mem card mem.played))
+      && (not (List.mem card hand))
+      && not (List.mem card on_table))
+    (Array.to_list Whist.Card.full_deck)
+
+(** [sure_winner unseen card] is [true] if no card in [unseen] has the same suit
+    as [card] and a higher rank, so no other player can beat [card] within its
+    suit. *)
+let sure_winner unseen (card : Whist.Card.card) =
+  not
+    (List.exists
+       (fun (u : Whist.Card.card) ->
+         u.suit = card.suit && rank_value u.rank > rank_value card.rank)
+       unseen)
+
+(** [trumps_out unseen trump] is the number of trumps in [unseen], meaning the
+    trumps other players could still hold. *)
+let trumps_out unseen trump =
+  List.length (List.filter (fun (u : Whist.Card.card) -> u.suit = trump) unseen)
+
 (** [counting_move mem info] is the card the card-counting bot plays, using its
     memory [mem] of the cards played in earlier tricks. It follows the same
     strategy as [slightly_smarter_move], with four changes that use the
@@ -424,35 +453,6 @@ let slightly_smarter_move
     tricks of the current game, and if [info.pi_current_suit] is [Some s],
     [info.pi_table] holds at least one card of suit [s]. Raises: [Failure] if
     [info.pi_current_cards] is empty. *)
-let unseen mem (hand : Whist.Card.card list) (table : Whist.Model.table) =
-  let on_table =
-    List.filter_map Fun.id (Array.to_list (Whist.Model.array_of_table table))
-  in
-  List.filter
-    (fun card ->
-      (not (List.mem card mem.played))
-      && (not (List.mem card hand))
-      && not (List.mem card on_table))
-    (Array.to_list Whist.Card.full_deck)
-
-(** [sure_winner unseen card] is [true] if no card in [unseen] has the same suit
-    as [card] and a higher rank, so no other player can beat [card] within its
-    suit. *)
-let sure_winner unseen (card : Whist.Card.card) =
-  not
-    (List.exists
-       (fun (u : Whist.Card.card) ->
-         u.suit = card.suit && rank_value u.rank > rank_value card.rank)
-       unseen)
-
-(** [trumps_out unseen trump] is the number of trumps in [unseen], meaning the
-    trumps other players could still hold. *)
-let trumps_out unseen trump =
-  List.length (List.filter (fun (u : Whist.Card.card) -> u.suit = trump) unseen)
-
-(** [counting_move mem info] is the card the card-counting bot plays, using its
-    memory [mem] of earlier tricks. Placeholder: currently plays the same card
-    as [slightly_smarter_move]. *)
 let counting_move (mem : memory)
     {
       Whist.Model.pi_current_suit = current_suit;
