@@ -33,3 +33,11 @@ dune exec lib/server/main_server.exe
 ```
 Replace target_ip with the ip of the machine hosting the server.
 
+## Running Tests
+
+To run tests, run our script:
+
+```bash
+cd test
+bash run_tests.sh
+```

@@ -1,8 +1,8 @@
 (tests
- (names test_whist test_bot test_model)
+ (names test_bot test_model test_server)
  (modules
   (:standard \ test_gui))
- (libraries whist server_lib ounit2))
+ (libraries whist server_lib ounit2 yojson unix))
 
 (test
  (name test_gui)
