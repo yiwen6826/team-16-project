@@ -56,3 +56,5 @@ val string_of_hand : hand -> string list
 (* val array_of_table : table -> Card.card option array *)
 val list_of_hand : hand -> Card.card list
 val array_of_table : table -> Card.card option array
+val initialize_table : Card.card option array -> table
+val initialize_hand : Card.card list ->  hand

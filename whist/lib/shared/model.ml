@@ -226,3 +226,5 @@ let string_of_hand (hand : hand) = List.map (fun x -> Card.string_of_card x) han
 
 let array_of_table (table : table) : Card.card option array = table
 let list_of_hand (hand : hand) : Card.card list = hand
+let initialize_table (arr : Card.card option array) : table = arr
+let initialize_hand (hand : Card.card list) : hand = hand
