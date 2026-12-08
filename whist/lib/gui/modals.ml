@@ -161,8 +161,8 @@ let render_last_trick_modal trump_suit =
                     text
                       (Printf.sprintf "Round %d · Round Suit: %s %s"
                          trick.trick_number
-                         (suit_symbol trick.round_suit)
-                         (suit_name trick.round_suit));
+                         (Whist.Card.suit_symbol trick.round_suit)
+                         (Whist.Card.suit_name trick.round_suit));
                   ];
                 el "h2"
                   ~attrs:[ ("id", "last-trick-title") ]

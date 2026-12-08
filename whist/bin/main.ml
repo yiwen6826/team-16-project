@@ -41,6 +41,7 @@ let restore_name_focus saved =
               input##.selectionStart := s;
               input##.selectionEnd := e))
 
+(** Renders the app based on updated info *)
 let render_app () =
   match Dom_html.getElementById_opt "root" with
   | None -> ()
@@ -82,6 +83,7 @@ let is_typing_in_input (ev : Dom_html.keyboardEvent Js.t) =
       let tag = String.uppercase_ascii (Js.to_string target##.tagName) in
       tag = "INPUT" || tag = "TEXTAREA" || tag = "SELECT")
 
+(** set up keyboard shortcuts *)
 let lobby_keyboard_shortcuts () =
   Dom_html.window##.onkeydown
   := Dom_html.handler (fun ev ->
@@ -112,6 +114,7 @@ let lobby_keyboard_shortcuts () =
             Js._true
         | _ -> Js._true)
 
+(** entry point *)
 let () =
   Random.self_init ();
   Lwt.async (fun () ->

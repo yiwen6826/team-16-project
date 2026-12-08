@@ -43,18 +43,43 @@ val valid_move : state -> player -> Card.card -> bool
 val make_move : state -> player -> Card.card -> state
 (* returns new state after player plays the card. precondition: valid move has
    already been checked and returned true *)
-   
+
 val get_player_view : state -> player -> player_information
+(* get all the information that the player should have (like only their cards
+   but not others) *)
+
 val get_current_player : state -> player
+(* find out who is supposed to be playing rn *)
+
 val get_user_id : player -> int
+(* get user id of player *)
+
 val get_player_by_id : state -> int -> player
+(* get player with their id *)
+
 val get_round_winner : state -> int
+(* figure out who won the round *)
+
 val get_team_scores : state -> int * int
+(* get the scores of each team -> (team 1, team 2) *)
+
 val end_round : state -> state
+(* do cleanup for the round, ie get round winner etc *)
+
 val string_list_of_table : table -> string list
+(* get the string rep of a table *)
+
 val string_of_hand : hand -> string list
-(* val array_of_table : table -> Card.card option array *)
+(* get the string rep of a hand *)
+
 val list_of_hand : hand -> Card.card list
+(* get the list of all cards in a hand *)
+
 val array_of_table : table -> Card.card option array
+(* get the array of cards on the table *)
+
 val initialize_table : Card.card option array -> table
-val initialize_hand : Card.card list ->  hand
+(* create a new table based on custom cards NOT CHECKED USED FOR TESTING ONLY *)
+
+val initialize_hand : Card.card list -> hand
+(* create new hand given some cards NOT CHECKED USED FOR TESTING ONLY *)

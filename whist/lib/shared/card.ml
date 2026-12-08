@@ -16,6 +16,7 @@ type card = {
   rank : rank;
 }
 
+(** generate a full deck *)
 let full_deck =
   Array.init 52 (fun i ->
       let suit =
@@ -57,6 +58,29 @@ let max_card table trump play_suit =
     if strength table.(i) > strength table.(!best) then best := i
   done;
   !best
+
+
+let suit_name = function
+  | Spades -> "Spades"
+  | Hearts -> "Hearts"
+  | Clubs -> "Clubs"
+  | Diamonds -> "Diamonds"
+
+let suit_symbol = function
+  | Spades -> "♠"
+  | Hearts -> "♥"
+  | Clubs -> "♣"
+  | Diamonds -> "♦"
+
+let is_red_suit = function
+  | Hearts | Diamonds -> true
+  | Spades | Clubs -> false
+
+let suit_sort_order = function
+  | Spades -> 0
+  | Hearts -> 1
+  | Clubs -> 2
+  | Diamonds -> 3
 
 let rank_of_string_opt rank =
   match int_of_string_opt rank with
@@ -169,3 +193,9 @@ let string_of_rank = function
 let string_of_card { rank; suit } =
   Printf.sprintf "%s%s" (string_of_rank rank) (string_of_suit suit true)
 
+let sort_hand (cards : card list) : card list =
+  List.sort
+    (fun (a : card) (b : card) ->
+      let sd = suit_sort_order a.suit - suit_sort_order b.suit in
+      if sd <> 0 then sd else rank_value a.rank - rank_value b.rank)
+    cards

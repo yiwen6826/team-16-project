@@ -1,6 +1,7 @@
 type state_son = {
   game_started : bool;
-  bot_mode : int; (* lobby setting: Bot.next_move vs Bot.smart_move vs Bot.counting_move*)
+  bot_mode : int;
+      (* lobby setting: Bot.next_move vs Bot.smart_move vs Bot.counting_move*)
   round_over : bool; (* 4th card played, end_round done, table not reset *)
   game_over : bool;
   trump : string;
@@ -31,8 +32,14 @@ type bot_mode_son = {
 [@@deriving yojson]
 
 type req_son = { player_id : int } [@@deriving yojson]
-type get_pid_son = { your_id : int; seat : int } [@@deriving yojson]
-(** The join ID is used in requests. The seat is its position at the table. *)
+
+type get_pid_son = {
+  your_id : int;
+  seat : int;
+}
+[@@deriving yojson]
+(* The join ID is used in requests. The seat is its position at the table. *)
+
 type est_ip_son = { my_ip : string } [@@deriving yojson]
 
 type play_card_son = {

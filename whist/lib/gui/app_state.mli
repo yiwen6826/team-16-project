@@ -1,15 +1,14 @@
 open Js_of_ocaml
 open Whist
 
-(* BOTS (disabled): bots now live, if at all, on the server. type bot_mode = |
-   Smart_bot | Classic_bot *)
-
+(** keep track of pre and post game phases *)
 type phase =
   | Lobby
   | Playing
   | Trick_complete of int
   | Game_complete
 
+(** keep track of seat each of the other players maps to for rendering *)
 type rel_seat =
   | South
   | East
@@ -23,6 +22,7 @@ type trick_record = {
   winning_team : int;
   plays : (int * Card.card) list;
 }
+(** keep track of game data for display *)
 
 type app_state = {
   mutable phase : phase;
@@ -35,8 +35,6 @@ type app_state = {
   mutable disconnected : bool;  (** last poll failed *)
   mutable player_name : string;
   mutable names : string list;  (** seat names, in seat order *)
-  (* SEED / BOTS (disabled): mutable seed_text : string; mutable active_seed :
-     int; mutable bot_mode : bot_mode; *)
   mutable last_round_suit : Card.suit option;
   mutable tricks_won : int array;
   mutable last_trick : trick_record option;
@@ -47,24 +45,38 @@ type app_state = {
   mutable last_trick_open : bool;
   mutable gen : int;
 }
+(** app state for renderer to have everything it needs *)
 
 val state : app_state
+(** retrieve state *)
+
 val hand_button_slots : Dom_html.buttonElement Js.t list ref
+(** mutable refs for state *)
+
 val render_ref : (unit -> unit) ref
+(* mutable ref for state *)
+
 val render : unit -> unit
+(** called to re-render the gui *)
+
 val team_name : int -> string
+(** convert from team id to team name *)
+
 val seat_display_name : int -> string
-val suit_name : Card.suit -> string
-val suit_symbol : Card.suit -> string
-val is_red_suit : Card.suit -> bool
-val rank_order : Card.rank -> int
-val suit_sort_order : Card.suit -> int
-val sort_hand : Card.card list -> Card.card list
-val court_title : Card.rank -> string option
+(** convert from player id to player name *)
+
 val rel_seat_for : int -> int -> rel_seat
+(** Counterclockwise order around the table from South (viewer uid = 0): 0 ->
+    South (bottom), 1 -> East (right), 2 -> North (top), 3 -> West (left). *)
+
 val uid_for_rel_seat : int -> rel_seat -> int
+(** get player id from seat *)
+
 val rel_seat_class : rel_seat -> string
+(** get styling class for seat *)
+
 val initials_for : int -> string
+(** display initials for other players *)
 
 val suit_of_comms : string -> Card.suit
 (** [suit_of_comms s] parses a suit sent by the server. *)
@@ -79,6 +91,7 @@ val is_card_legal : Comms.state_son -> Card.card -> bool
 (** [is_card_legal snap card] is true if the server lists [card] as playable. *)
 
 val count_table_cards : Comms.state_son -> int
-val current_round_turn_status : Comms.state_son -> string
+(** get number of cards for rendering *)
 
-(* val choose_bot_card : Model.player_information -> Card.card (disabled) *)
+val current_round_turn_status : Comms.state_son -> string
+(** get other players action string *)

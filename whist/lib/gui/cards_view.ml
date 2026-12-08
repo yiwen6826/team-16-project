@@ -10,12 +10,17 @@ let render_card_back ~size =
     [ el "span" [ text "W" ] ]
 
 let card_inner_content (card : Card.card) ~compact =
-  let symbol = suit_symbol card.suit in
+  let symbol = Card.suit_symbol card.suit in
   let rank_str = Card.string_of_rank card.rank in
   let rank_cls = if card.rank = Card.Number 10 then "rank-ten" else "" in
+  let is_court =
+    match card.rank with
+    | Card.Jack | Card.Queen | Card.King | Card.Ace -> true
+    | Card.Number _ -> false
+  in
   let center =
-    match (court_title card.rank, compact) with
-    | Some _, false ->
+    match (is_court, compact) with
+    | true, false ->
         el "span" ~cls:"card-center"
           ~attrs:[ ("aria-hidden", "true") ]
           [
@@ -41,7 +46,7 @@ let card_classes (card : Card.card) ~is_trump ~compact ~winning ~interactive
     ~disabled =
   [
     "playing-card";
-    (if is_red_suit card.suit then "is-red" else "is-black");
+    (if Card.is_red_suit card.suit then "is-red" else "is-black");
     (if compact then "is-compact" else "");
     (if is_trump then "is-trump" else "");
     (if winning then "is-winning" else "");
@@ -58,7 +63,7 @@ let render_static_card (card : Card.card) ~is_trump ~compact ~winning =
   let label =
     Printf.sprintf "%s of %s%s"
       (Card.string_of_rank card.rank)
-      (suit_name card.suit)
+      (Card.suit_name card.suit)
       (if is_trump then " (trump)" else "")
   in
   el "div" ~cls
@@ -73,7 +78,7 @@ let render_interactive_card (card : Card.card) ~is_trump ~disabled =
   let label =
     Printf.sprintf "%s of %s%s%s"
       (Card.string_of_rank card.rank)
-      (suit_name card.suit)
+      (Card.suit_name card.suit)
       (if is_trump then " (trump)" else "")
       (if disabled then ", not playable right now" else ", play card")
   in
@@ -102,7 +107,6 @@ let render_player_plaque ~uid ~rel_seat ~card_count ~active =
            [ text (if is_me then name ^ " (You)" else name) ];
        ]
       @
-      (* BOTS (disabled): if is_me then [] else [ el "span" ~cls:"seat-state-note" [ text "Bot" ] ] *)
       [])
   in
   let meta_row =
