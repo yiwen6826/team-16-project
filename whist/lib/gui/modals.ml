@@ -232,7 +232,7 @@ let render_confirm_exit_modal () =
     backdrop##setAttribute (Js.string "aria-modal") (Js.string "true");
     backdrop##setAttribute
       (Js.string "aria-labelledby")
-      (Js.string "rules-modal-title");
+      (Js.string "exit-modal-title");
     backdrop##.onclick :=
       Dom_html.handler (fun _ ->
           close ();
@@ -257,6 +257,7 @@ let render_confirm_exit_modal () =
           el "div"
             [
               el "p" ~cls:"modal-kicker"
+                ~attrs:[ ("id", "exit-modal-title") ]
                 [
                   text
                     "Are you sure you want to\n                 leave the game?";

@@ -1,3 +1,10 @@
+(library
+ (name server_lib)
+ (modules
+  (:standard \ main_server))
+ (libraries whist unix lwt lwt.unix yojson))
+
 (executable
  (name main_server)
- (libraries whist unix lwt lwt.unix yojson))
+ (modules main_server)
+ (libraries server_lib whist unix lwt lwt.unix yojson))

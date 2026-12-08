@@ -1,3 +1,15 @@
 (tests
- (names test_whist test_bot test_model)
- (libraries whist ounit2))
+ (names test_bot test_model test_server)
+ (modules
+  (:standard \ test_gui))
+ (libraries whist server_lib ounit2 yojson unix))
+
+(test
+ (name test_gui)
+ (modules test_gui)
+ (modes js)
+ (libraries gui whist yojson js_of_ocaml ounit2)
+ (js_of_ocaml
+  (javascript_files fake_browser.js unix_stubs.js))
+ (preprocess
+  (pps js_of_ocaml-ppx)))
