@@ -17,7 +17,7 @@ Ashley Sherman - ajs675
 
 If you have never run the project before, you may need to install some packages. 
 Run
-```opam install lwt yojson js_of_ocaml js_of_ocaml-lwt unix lwt.unix```
+```opam install dune lwt yojson ppx_deriving_yojson ounit2 js_of_ocaml js_of_ocaml-compiler js_of_ocaml-lwt js_of_ocaml-ppx```
 
 To run the client, run `build_client.sh` script:
 
