@@ -23,5 +23,3 @@ val start_game_now : unit -> unit
 val return_to_lobby : unit -> unit
 (** [return_to_lobby ()] gives up the player's seat and returns to the join
     screen once the server confirms. *)
-
-(* val start_new_deal : ?from_lobby:bool -> unit -> unit (disabled) *)

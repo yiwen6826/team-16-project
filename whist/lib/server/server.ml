@@ -16,9 +16,6 @@ let round_delay = 3.0 (* seconds the finished round stays on screen *)
 let lobby_timeout = 120.0 (* seconds after the first join before bots fill in *)
 let tick_interval = 0.2 (* seconds between bot / timer checks *)
 
-let bot_names =
-  [| "Lady Rose (Bot)"; "Count Bethe (Bot)"; "Duchess Cook (Bot)" |]
-
 let rank_arr =
   [|
     "Emperor";
@@ -121,6 +118,7 @@ type server =
   | Lobby of lobby
   | Playing of game
 
+(** make new game (basiscally init function) *)
 let new_game ~seed ~seats ~bots ~bot_mode names =
   {
     state = Model.init (Random.State.make [| seed |]);
@@ -136,11 +134,13 @@ let new_game ~seed ~seats ~bots ~bot_mode names =
     memories = Array.make num_players Bot.empty_memory;
   }
 
+(** create random fun bot name *)
 let bot_name seat =
   Printf.sprintf "%s %s"
     rank_arr.(Random.int (Array.length rank_arr))
     name_arr.(Random.int (Array.length name_arr))
 
+(** set up bots if needed and set up players *)
 let start_game ~seed (lobby : lobby) =
   let names =
     Array.mapi
@@ -157,6 +157,7 @@ let start_game ~seed (lobby : lobby) =
   Playing
     (new_game ~seed ~seats:lobby.seats ~bots ~bot_mode:lobby.bot_mode names)
 
+(** find player from id *)
 let seat_of_join_id seats join_id =
   Array.find_index
     (function
@@ -164,18 +165,23 @@ let seat_of_join_id seats join_id =
       | None -> false)
     seats
 
+(** put player in seat *)
 let set_seat seats seat player =
   let updated = Array.copy seats in
   updated.(seat) <- player;
   updated
 
+(** http responses *)
 let resp code message = Comms.play_resp_son_to_yojson { Comms.code; message }
 
+(** get game state to send to clients for rendering *)
 let view game pid =
   Model.get_player_view game.state (Model.get_player_by_id game.state pid)
 
+(** check whose turn it is *)
 let current_player game = (view game 0).pi_current_player
 
+(** get list of legal cards so the others appear disabled in view *)
 let legal_card_list game pid =
   if game.over || game.round_ends_at <> None then []
   else
@@ -190,6 +196,7 @@ let legal_card_list game pid =
         ->
           false)
 
+(** get state based on player id (ie just their cards etc) *)
 let state_for_player (game : game) (pid : int) : Comms.state_son =
   let p = view game pid in
   let round_over = game.round_ends_at <> None || game.over in
@@ -219,6 +226,7 @@ let state_for_player (game : game) (pid : int) : Comms.state_son =
       (if round_over then Model.get_round_winner game.state else -1);
   }
 
+(** info for rendering lobby *)
 let lobby_state (lobby : lobby) : Comms.state_son =
   {
     Comms.game_started = false;
@@ -269,6 +277,7 @@ let apply_card game player card =
     }
   else game
 
+(** try to play player move, barring illegal move *)
 let attempt_move game seat card_code : game * Yojson.Safe.t =
   if game.over then (game, resp 403 "Game is over")
   else if game.round_ends_at <> None then
@@ -303,11 +312,13 @@ let finish_round game =
     memories = Array.map (fun m -> Bot.observe m table) game.memories;
   }
 
+(** cleanup after showing final round state for a bit *)
 let expire_round game =
   match game.round_ends_at with
   | Some t when Unix.gettimeofday () >= t -> finish_round game
   | _ -> game
 
+(** timeout if not enough people join *)
 let expire_lobby ~seed srv =
   match srv with
   | Lobby ({ first_join_at = Some t; _ } as lobby)
@@ -345,11 +356,11 @@ let is_bot_turn game =
   (not game.over) && game.round_ends_at = None
   && List.mem (current_player game) game.bots
 
-(* If it is a bot's turn, asks the seat's bot for a card and plays it:
-   Bot.counting_move with that seat's memory when smart bots are on, otherwise
-   Bot.next_move. The call runs in a worker thread, so a blocking delay inside
-   the bot never freezes the HTTP server. The game is re-read afterwards and the
-   move is dropped if anything changed in the meantime. *)
+(* If it is a bot's turn, asks the seat's bot for a card and plays it based on
+   user preference before the game started The call runs in a worker thread, so
+   a blocking delay inside the bot never freezes the HTTP server. The game is
+   re-read afterwards and the move is dropped if anything changed in the
+   meantime. *)
 let bot_step (server : server ref) : unit Lwt.t =
   match !server with
   | Playing game when is_bot_turn game -> (

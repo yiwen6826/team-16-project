@@ -151,7 +151,7 @@ let app_state_tests =
              let two_d = card (Card.Number 2) Card.Diamonds in
              assert_equal
                [ ten_s; ace_s; two_h; king_h; two_d ]
-               (sort_hand [ two_d; king_h; ace_s; two_h; ten_s ]));
+               (Card.sort_hand [ two_d; king_h; ace_s; two_h; ten_s ]));
          case "relative seats round-trip for every viewer" (fun () ->
              for me = 0 to 3 do
                for uid = 0 to 3 do

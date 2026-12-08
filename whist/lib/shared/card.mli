@@ -24,8 +24,29 @@ val full_deck : card array
 (* sorted deck of standard cards *)
 
 val card_of_string : string -> card
-(* val string_of_suit_option : suit option -> string *)
-(* val string_of_card_option : card option -> string *)
+(** get string representation of card *)
+
 val string_of_suit : suit -> bool -> string
+(** get string of suit *)
+
 val string_of_rank : rank -> string
+(** get string of rank *)
+
+val rank_value : rank -> int
+
 val string_of_card : card -> string
+(** get string of card for converting to JSON *)
+
+val suit_name : suit -> string
+(** convert from suit to string for display *)
+
+val suit_symbol : suit -> string
+(** convert from suit to ascii symbol *)
+
+val is_red_suit : suit -> bool
+
+val suit_sort_order : suit -> int
+(** order cards by suit for convinient display *)
+
+val sort_hand : card list -> card list
+(** sort hand for better UX *)

@@ -47,8 +47,6 @@ type state = {
   round_state : round_state;
   scores : int * int;
 }
-(* let to_option arr = Array.map (fun card -> if card.rank = Number 0 then None
-   else Some card) arr *)
 (* information for the game overall*)
 
 let sub_list arr start len = List.init len (fun i -> arr.(start + i))
@@ -148,7 +146,6 @@ let update_hand players user_id new_hand =
 (* update hand by copying array to avoid mutability *)
 
 let make_move state player card =
-  (* valid_move state player card; *)
   (* shouldn't be necessary *)
   let rs = state.round_state in
   let table' = Array.copy rs.table in
@@ -221,8 +218,9 @@ let string_list_of_table table =
          | Some c -> Card.string_of_card c)
        table)
 
-let string_of_hand (hand : hand) = List.map (fun x -> Card.string_of_card x) hand
-(* let  *)
+let string_of_hand (hand : hand) =
+  List.map (fun x -> Card.string_of_card x) hand
+(* let *)
 
 let array_of_table (table : table) : Card.card option array = table
 let list_of_hand (hand : hand) : Card.card list = hand

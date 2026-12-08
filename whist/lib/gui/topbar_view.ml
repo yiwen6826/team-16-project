@@ -54,19 +54,7 @@ let render_topbar () =
         render ())
       [ icon_book (); el "span" [ text "Rules" ] ]
   in
-  let actions =
-    [ (rules_btn :> Dom.node Js.t) ]
-    (* NEW DEAL (disabled): needs a server restart message.
-    @
-    if state.phase <> Lobby then
-      [
-        (make_button ~cls:"new-deal-btn"
-           ~on_click:(fun () -> start_new_deal ())
-           [ text "New Deal" ]
-          :> Dom.node Js.t);
-      ]
-    else [] *)
-  in
+  let actions = [ (rules_btn :> Dom.node Js.t) ] in
   el "header" ~cls:"topbar"
     [
       el "div" ~cls:"brand-zone"
