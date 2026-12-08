@@ -54,6 +54,7 @@ val hand_button_slots : Dom_html.buttonElement Js.t list ref
 (** mutable refs for state *)
 
 val render_ref : (unit -> unit) ref
+(* mutable ref for state *)
 
 val render : unit -> unit
 (** called to re-render the gui *)
